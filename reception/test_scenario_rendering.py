@@ -1,4 +1,6 @@
+import json
 from datetime import timedelta
+from unittest.mock import patch
 from uuid import uuid4
 
 from django.test import TestCase, override_settings
@@ -6,16 +8,39 @@ from django.utils import timezone
 
 from bookings.models import Price, Room
 
-from .conversation import ARRIVAL_PARTS, advance, new_conversation
+from .conversation import ARRIVAL_CHAT_REMINDERS, ARRIVAL_PARTS, advance, new_conversation
 from .models import ScenarioPrompt
 from .parsing import StayDates
 from .receipt import start_receipt
 from .scenario import default_chat_text, render_chat, scenario_overrides, voice_segments
+from .views import _new_web_conversation, _result
 
 
 class ScenarioRenderingTests(TestCase):
     def edit(self, language, key, **fields):
         return ScenarioPrompt.objects.update_or_create(language=language, key=key, defaults=fields)[0]
+
+    def test_bilingual_default_chat_arrival_splits_only_the_last_reminder(self):
+        for language in ("en", "pl"):
+            with self.subTest(language=language):
+                state = _new_web_conversation("en") if language == "en" else new_conversation("pl", "check_in")
+                default = json.loads(_result(state).content)
+                reminder = ARRIVAL_CHAT_REMINDERS[language]
+                self.assertEqual(default["chat_arrival_reminder"], reminder)
+                self.assertEqual(default["reply"], f'{default["chat_arrival_opening"]} {reminder}')
+                self.assertEqual(
+                    default["voice_parts"], [{**part, "language": language} for part in ARRIVAL_PARTS[language]],
+                )
+                self.assertEqual(default["revision"], state["revision"])
+
+    def test_arrival_chat_split_does_not_replace_configured_wording(self):
+        state = _new_web_conversation("en")
+        custom = self.edit("en", "web_check_in", chat_text="What dates would you like?")
+        with patch("reception.views.pinned_overrides", return_value={("en", "web_check_in"): custom}):
+            result = json.loads(_result(state).content)
+        self.assertEqual(result["reply"], custom.chat_text)
+        self.assertNotIn("chat_arrival_opening", result)
+        self.assertNotIn("chat_arrival_reminder", result)
 
     def test_legacy_arrival_retains_listening_windows_and_can_render_new_copy(self):
         state = {"language": "en", "stage": "check_in", "reply": default_chat_text("en", "web_check_in")}

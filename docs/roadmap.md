@@ -70,6 +70,8 @@ See the [phased roadmap for versions 0.4–1.0](next-versions-roadmap.md) for pr
 
 - [x] 0.7 keyboard focus after changing delivery or reconnecting in English and Polish chat and voice.
 
+- [x] 0.7 bilingual chat opening: show the repeated date question as a separate message after 10 seconds of silence. See [handoff and verification](handoff.md#bilingual-chat-opening-reminder).
+
 - [x] 0.7 receptionist handover: a bilingual button on the dedicated voice page stops audio and opens the existing staff text thread. See [handoff and release checks](handoff.md#voice-receptionist-handover).
 
 - [x] 0.8 Google sign-in readiness: assessed the live IP certificate, owned hostname and Google OAuth setup. See [readiness and launch checks](google-guest-signin-readiness.md).
