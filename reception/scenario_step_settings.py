@@ -3,7 +3,7 @@
 from django.core.exceptions import ValidationError
 
 from .models import ParserConfiguration
-from .scenario import ARRIVAL_HANDOVER_PROMPTS, DELIVERY_RETRY_PROMPT
+from .scenario import ARRIVAL_HANDOVER_PROMPTS, DELIVERY_RETRY_PROMPT, HANDOVER_OUTCOME_PROMPTS, RETRY_LIMIT_HANDOVER_PROMPT
 from .scenario_answers import answer_label_fields, validate_answer_labels
 from .scenario_editor import validate_prompt
 
@@ -96,6 +96,8 @@ OUTCOME_PROMPTS = {
         "receipt_pending", "receipt_unconfirmed", "receipt_sent_email", "receipt_sent_sms", "receipt_reference",
     ),
 }
+for step in RETRY_LIMIT_STEPS:
+    OUTCOME_PROMPTS[step] = (*OUTCOME_PROMPTS.get(step, ()), RETRY_LIMIT_HANDOVER_PROMPT)
 
 
 def outcome_field(prompt, kind):
@@ -188,7 +190,7 @@ def validate_step_configuration(language, channel, key, configuration):
         if voice_field in configuration and voice_parts == []:
             raise ValidationError("Enter a voice segment or remove the override.")
         validation_prompt = {
-            DELIVERY_RETRY_PROMPT: "delivery", **dict.fromkeys(ARRIVAL_HANDOVER_PROMPTS, "handover"),
+            DELIVERY_RETRY_PROMPT: "delivery", **dict.fromkeys(HANDOVER_OUTCOME_PROMPTS, "handover"),
         }.get(prompt, prompt)
         if errors := validate_prompt(language, validation_prompt, chat_text, voice_parts):
             raise ValidationError([f"{prompt}: {error}" for error in errors.values()])

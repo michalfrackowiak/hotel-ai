@@ -1,5 +1,21 @@
 # Session handoff
 
+## Retry-limit handover wording
+
+Staff can edit the chat wording and spoken segments on the browser step whose
+retry limit sends a guest to reception. Live reception and the simulator use
+the same pinned step. Reconnecting keeps the wording, and rejected replies
+stay out of the staff inbox. Blank fields inherit shared wording for that step
+and fall back to the ordinary handover prompt.
+
+The implementation passed 84 focused tests. Independent review approved the
+diff and passed 28 focused tests. Django system and migration drift checks
+passed. The Windows suite passed 385 of 386 tests and hit the previously
+verified intermittent session-expiry failure.
+
+The next 0.6 action is to review configurable wording for guest-requested
+browser handover and its simulator coverage.
+
 ## Unrecognized arrival handover wording
 
 Staff can edit the chat wording and voice segments for an unrecognized

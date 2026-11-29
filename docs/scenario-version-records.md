@@ -54,6 +54,8 @@ On a saved browser scenario step, enter a limit from 1 to 10 to hand over to rec
 
 Typed and transcribed answers count against the same limit. Moving to another step resets the count. Timeouts and stale requests do not count as retries. The automatic handover opens a staff conversation without copying the rejected answer into it.
 
+Edit the retry-limit handover chat wording or voice segments on the step whose retries trigger the handover. Blank fields inherit available wording for that step from the shared template, then use the pinned handover step wording or the built-in message. In the flow overview, set the prior retry count one below the limit and preview another reply that triggers a retry.
+
 ## Browser voice silence windows
 
 Set **Voice silence window (seconds)** on a saved arrival, departure, guest-count, room selection, quote decision, delivery choice, email, phone or contact confirmation step to wait 1–20 seconds for a guest to start speaking. The setting applies to each arrival segment marked **Listen** and to the listening window after the last spoken line when applicable. Ordinary playback pauses retain their segment timing. The built-in microphone capture waits for the configured interval. With browser-provided recognition, the setting controls the app timer and the browser may stop listening sooner. Leave the field blank to inherit the shared setting or keep the built-in timing. The combined browser reception uses its pinned chat version even when the microphone is active. A booking started with a voice version uses that version. Text reply timing and phone calls keep their existing behavior.

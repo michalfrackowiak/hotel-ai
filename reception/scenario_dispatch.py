@@ -4,7 +4,10 @@ import logging
 
 from .conversation import _terminal, advance
 from .models import ScenarioTransition
-from .scenario import ARRIVAL_TIMEOUT_HANDOVER_PROMPT, ARRIVAL_UNRECOGNIZED_HANDOVER_PROMPT, DELIVERY_RETRY_PROMPT, set_prompt
+from .scenario import (
+    ARRIVAL_TIMEOUT_HANDOVER_PROMPT, ARRIVAL_UNRECOGNIZED_HANDOVER_PROMPT, DELIVERY_RETRY_PROMPT,
+    RETRY_HANDOVER_SOURCE, RETRY_LIMIT_HANDOVER_PROMPT, set_prompt,
+)
 from .scenario_pinning import pinned_scenario_version_id, published_pinned_steps
 from .scenario_step_settings import RETRY_EXHAUSTED_EVENT, RETRY_LIMIT_STEPS, retry_limit_value
 from .scenario_validation import approved_destination
@@ -80,7 +83,9 @@ def advance_counted_turn(state, text, parsed, resolve_transition, get_retry_limi
                 previous_count = 0
             count = min(previous_count + 1, limit)
             if count == limit and resolve_transition(state, RETRY_EXHAUSTED_EVENT) == "handover":
-                return {**_terminal(result, "handover"), RETRY_HANDOVER: True}
+                handover = _terminal(result, "handover")
+                set_prompt(handover, RETRY_LIMIT_HANDOVER_PROMPT)
+                return {**handover, RETRY_HANDOVER: True, RETRY_HANDOVER_SOURCE: stage}
             return {**result, RETRY_COUNT: count}
     if RETRY_COUNT in result:
         result = result.copy()
