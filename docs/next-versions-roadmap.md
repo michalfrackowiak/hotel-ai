@@ -108,6 +108,7 @@ The current admin edits prompt text and voice segments; conversation transitions
 - [x] Edit the chat wording and spoken segments for unrecognized delivery choices and preview the retry in the simulator.
 - [x] Edit the chat wording and spoken segments for unrecognized quote decisions and preview the retry with the current quote in the simulator.
 - [x] Edit the chat wording and spoken segments for unrecognized room choices and contact confirmation replies. Preview retries with the current room offers or contact readback.
+- [x] Edit the browser calendar status after a rejected arrival or departure selection. The guest can correct the dates in the same booking step.
 - [x] Configure numeric date order for browser arrival and departure steps and use the same setting in the simulator.
 - [x] Configure chat wording and spoken segments for arrival timeout handover and preview the wording on the approved route.
 - [x] Configure and preview separate chat wording and spoken segments for unrecognized arrival replies routed to reception.

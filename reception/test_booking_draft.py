@@ -63,6 +63,7 @@ class BookingDraftTests(TestCase):
         self.assertEqual(checkout["date_picker"], {"departure_min": "2027-01-02", "departure_required": True})
         invalid = self.advance(checkout, dates={"check_out": "2027-01-01"})
         self.assertTrue(invalid["date_error"])
+        self.assertNotIn("date_error_text", invalid)
         self.assertEqual(invalid["revision"], checkout["revision"])
         guests = self.advance(checkout, dates={"check_out": "2027-01-02"})
         self.assertEqual(guests["stage"], "guests")
@@ -71,14 +72,12 @@ class BookingDraftTests(TestCase):
         })
         self.assertFalse(ParserSample.objects.exists())
 
-    def test_polish_welcome_uses_the_arrival_range_policy(self, _today):
+    def publish_polish_voice_scenario(self, configurations):
         staff = get_user_model().objects.create_superuser(username="scenario-reviewer")
         scenario = Scenario.objects.create(language="pl", channel="voice")
         version = scenario.versions.create(number=1)
         steps = {
-            key: version.steps.create(
-                key=key, configuration={"arrival_input": "require_range"} if key == "check_in" else {},
-            )
+            key: version.steps.create(key=key, configuration=configurations.get(key, {}))
             for key in sorted(APPROVED_STEPS)
         }
         ScenarioTransition.objects.bulk_create(
@@ -91,18 +90,47 @@ class BookingDraftTests(TestCase):
             scenario.pk, version.pk, actor=staff, expected_version_id=review.expected_version_id,
             expected_audit_id=review.expected_audit_id, expected_fingerprint=review.fingerprint,
         )
+        return version
+
+    def test_polish_welcome_uses_the_arrival_range_policy(self, _today):
+        version = self.publish_polish_voice_scenario({
+            "check_in": {"arrival_input": "require_range", "date_error_text": "Wybierz daty pobytu."},
+        })
         welcome = self.start("pl", voice=True)
         self.assertEqual(welcome["stage"], "welcome")
         self.assertTrue(welcome["date_picker"]["departure_required"])
         incomplete = self.advance(welcome, dates={"check_in": "2027-01-02"}, voice=True)
         self.assertTrue(incomplete["date_error"])
+        self.assertEqual(incomplete["date_error_text"], "Wybierz daty pobytu.")
         self.assertEqual(incomplete["revision"], welcome["revision"])
+        self.assertEqual(incomplete["stage"], "welcome")
+        self.assertEqual(Conversation.objects.get().state["revision"], welcome["revision"])
         guests = self.stay(welcome)
         self.assertEqual(guests["stage"], "guests")
         self.assertEqual(guests["language"], "pl")
         edited = self.advance(guests, edit="dates")
         self.assertTrue(edited["date_picker"]["departure_required"])
         self.assertEqual(Conversation.objects.get().state["scenario_pin"]["version_id"], version.pk)
+
+    def test_pinned_departure_picker_uses_its_own_error_without_changing_the_draft(self, _today):
+        version = self.publish_polish_voice_scenario({
+            "check_in": {"date_error_text": "Wybierz datę przyjazdu."},
+            "check_out": {"date_error_text": "Wybierz datę wyjazdu."},
+        })
+        welcome = self.start("pl", voice=True)
+        checkout = self.advance(welcome, dates={"check_in": "2027-01-02"}, voice=True)
+        self.assertEqual(checkout["stage"], "check_out")
+        draft = Conversation.objects.get().state
+        self.assertEqual(draft["scenario_pin"]["version_id"], version.pk)
+        error = self.advance(checkout, dates={"check_out": "2027-01-02"}, voice=True)
+        self.assertTrue(error["date_error"])
+        self.assertEqual(error["date_error_text"], "Wybierz datę wyjazdu.")
+        self.assertEqual((error["stage"], error["revision"]), ("check_out", checkout["revision"]))
+        self.assertEqual(Conversation.objects.get().state, draft)
+
+        guests = self.advance(checkout, dates={"check_out": "2027-01-03"}, voice=True)
+        self.assertEqual(guests["stage"], "guests")
+        self.assertNotIn("date_error_text", guests)
 
     def test_room_edit_after_approval_refreshes_offers_and_invalidates_contact(self, _today):
         turn = self.stay(self.start())

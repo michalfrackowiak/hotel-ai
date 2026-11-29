@@ -16,6 +16,8 @@ CHAT_FIELD = "chat_text"
 VOICE_FIELD = "voice_parts"
 ARRIVAL_INPUT_FIELD = "arrival_input"
 NUMERIC_DATE_ORDER_FIELD = "numeric_date_order"
+DATE_ERROR_TEXT_FIELD = "date_error_text"
+MAX_DATE_ERROR_TEXT = 200
 NUMERIC_DATE_ORDER_LABELS = dict(ParserConfiguration.DATE_ORDER_CHOICES)
 DATE_PARSER_STEPS = frozenset({"check_in", "check_out"})
 PARSER_FALLBACK_FIELD = "parser_fallback"
@@ -125,6 +127,7 @@ def prompt_fields(language, channel, step_key):
     )
     parser = (ARRIVAL_INPUT_FIELD,) if step_key == "check_in" and channel in CHANNEL_FIELDS else ()
     date_order = (NUMERIC_DATE_ORDER_FIELD,) if step_key in DATE_PARSER_STEPS and kinds else ()
+    date_error = (DATE_ERROR_TEXT_FIELD,) if step_key in DATE_PARSER_STEPS and kinds else ()
     fallback = (PARSER_FALLBACK_FIELD,) if step_key in STAY_PARSER_STEPS and kinds else ()
     corrections = (PARSER_CORRECTIONS_FIELD,) if step_key in PARSER_CORRECTIONS_STEPS and kinds else ()
     retry = (RETRY_LIMIT_FIELD,) if step_key in RETRY_LIMIT_STEPS and channel in CHANNEL_FIELDS else ()
@@ -139,7 +142,7 @@ def prompt_fields(language, channel, step_key):
     ) else ()
     return (
         *primary, *outcomes, *answer_label_fields(language, channel, step_key),
-        *parser, *date_order, *fallback, *corrections, *retry, *silence, *interruption, *timeout,
+        *parser, *date_order, *date_error, *fallback, *corrections, *retry, *silence, *interruption, *timeout,
     )
 
 
@@ -184,6 +187,8 @@ def validate_step_configuration(language, channel, key, configuration):
         raise ValidationError("Choose a supported parser corrections policy.")
     if NUMERIC_DATE_ORDER_FIELD in configuration and numeric_date_order_override(configuration) is None:
         raise ValidationError("Choose a supported numeric date order.")
+    if DATE_ERROR_TEXT_FIELD in configuration and date_error_text(configuration) is None:
+        raise ValidationError(f"Enter one line of calendar validation text up to {MAX_DATE_ERROR_TEXT} characters.")
     if ARRIVAL_INPUT_FIELD in configuration:
         mode = configuration[ARRIVAL_INPUT_FIELD]
         if not isinstance(mode, str) or mode not in dict(ARRIVAL_INPUT_CHOICES):
@@ -206,6 +211,13 @@ def validate_step_configuration(language, channel, key, configuration):
         }.get(prompt, prompt)
         if errors := validate_prompt(language, validation_prompt, chat_text, voice_parts):
             raise ValidationError([f"{prompt}: {error}" for error in errors.values()])
+
+
+def date_error_text(configuration):
+    value = configuration.get(DATE_ERROR_TEXT_FIELD) if isinstance(configuration, dict) else None
+    if isinstance(value, str) and value.strip() and value.isprintable() and len(value) <= MAX_DATE_ERROR_TEXT:
+        return value
+    return None
 
 
 def numeric_date_order_override(configuration):
