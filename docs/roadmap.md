@@ -45,6 +45,8 @@ See the [phased roadmap for versions 0.4–1.0](next-versions-roadmap.md) for pr
 - [x] 0.6 guest-requested handover wording: edit and preview the chat message shown when a guest requests reception from the dedicated voice page. [PR #161](https://github.com/michalfrackowiak/hotel-ai/pull/161)
 - [x] 0.6 delivery receipt audit: verify configurable guest wording for each receipt outcome and extend the simulator to cover remaining delivery statuses, including both sides of the SMS retry deadline. [PR #163](https://github.com/michalfrackowiak/hotel-ai/pull/163)
 - [x] 0.6 quote decision retry wording: edit and preview the prompt for replies that neither approve nor decline the current quote.
+- [x] 0.6 room and contact review retry wording: edit and preview separate messages for unrecognized room choices and email or SMS confirmation replies.
+- [x] 0.6 published scenario pinning: verify English and Polish chat and voice prompts against admin previews before and after publication and rollback.
 - [x] 0.6 scenario simulator voice silence: preview how final silence keeps later booking steps open in chat, with the configured listening window when present.
 - [x] 0.6 scenario simulator parser parity: preview fictional room, email and phone corrections under the selected scenario policy.
 - [x] 0.9 live correction usage: emit a bounded event for a reviewed parser correction that changes a committed booking turn.

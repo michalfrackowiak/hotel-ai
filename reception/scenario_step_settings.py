@@ -5,7 +5,8 @@ from django.core.exceptions import ValidationError
 from .models import ParserConfiguration
 from .scenario import (
     ARRIVAL_HANDOVER_PROMPTS, DELIVERY_RETRY_PROMPT, HANDOVER_OUTCOME_PROMPTS, REQUESTED_HANDOVER_PROMPT,
-    QUOTE_RETRY_PROMPT, RETRY_LIMIT_HANDOVER_PROMPT,
+    EMAIL_REVIEW_RETRY_PROMPT, QUOTE_RETRY_PROMPT, RETRY_LIMIT_HANDOVER_PROMPT, RETRY_PRIMARY_PROMPTS, ROOM_RETRY_PROMPT,
+    SMS_REVIEW_RETRY_PROMPT,
 )
 from .scenario_answers import answer_label_fields, validate_answer_labels
 from .scenario_editor import validate_prompt
@@ -89,13 +90,13 @@ OUTCOME_PROMPTS = {
     "check_in": ("unavailable", "offer_changed", "stay_dates_required", *ARRIVAL_HANDOVER_PROMPTS),
     "check_out": ("check_out_retry",),
     "guests": ("stay_dates", "guests_retry"),
-    "room": ("option",),
+    "room": ("option", ROOM_RETRY_PROMPT),
     "delivery": (DELIVERY_RETRY_PROMPT,),
     "confirm": (QUOTE_RETRY_PROMPT,),
     "handover": (REQUESTED_HANDOVER_PROMPT,),
     "email": ("invalid_email",),
     "phone": ("invalid_phone",),
-    "contact_confirm": ("confirm_email", "confirm_phone"),
+    "contact_confirm": ("confirm_email", "confirm_phone", EMAIL_REVIEW_RETRY_PROMPT, SMS_REVIEW_RETRY_PROMPT),
     "delivery_pending": ("receipt_waiting",),
     "completed": (
         "receipt_pending", "receipt_unconfirmed", "receipt_sent_email", "receipt_sent_sms", "receipt_reference",
@@ -200,8 +201,7 @@ def validate_step_configuration(language, channel, key, configuration):
         if voice_field in configuration and voice_parts == []:
             raise ValidationError("Enter a voice segment or remove the override.")
         validation_prompt = {
-            DELIVERY_RETRY_PROMPT: "delivery",
-            QUOTE_RETRY_PROMPT: "confirm",
+            **RETRY_PRIMARY_PROMPTS,
             **dict.fromkeys((*HANDOVER_OUTCOME_PROMPTS, REQUESTED_HANDOVER_PROMPT), "handover"),
         }.get(prompt, prompt)
         if errors := validate_prompt(language, validation_prompt, chat_text, voice_parts):

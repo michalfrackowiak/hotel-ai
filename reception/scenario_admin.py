@@ -413,7 +413,7 @@ class ScenarioStepDraftForm(forms.ModelForm):
             chat_name, voice_name = fields.get(CHAT_FIELD), fields.get(VOICE_FIELD)
             prompt_default_source = default_source
             if key in PRIMARY_RETRY_PROMPTS.values():
-                name = "quote" if step.key == "confirm" else "delivery"
+                name = {"confirm": "quote", "contact_confirm": "contact review"}.get(step.key, step.key)
                 prompt_default_source = f"the usual {name} prompt"
                 if step.version.base_version_id:
                     prompt_default_source = f"the shared retry wording when available, otherwise the usual {name} prompt"

@@ -107,6 +107,7 @@ The current admin edits prompt text and voice segments; conversation transitions
 - [x] Add automated regression coverage for pinned room and contact correction policies and admin previews of language switching, voice timeouts, bilingual date parsing, fictional parser outcomes and retry handover.
 - [x] Edit the chat wording and spoken segments for unrecognized delivery choices and preview the retry in the simulator.
 - [x] Edit the chat wording and spoken segments for unrecognized quote decisions and preview the retry with the current quote in the simulator.
+- [x] Edit the chat wording and spoken segments for unrecognized room choices and contact confirmation replies. Preview retries with the current room offers or contact readback.
 - [x] Configure numeric date order for browser arrival and departure steps and use the same setting in the simulator.
 - [x] Configure chat wording and spoken segments for arrival timeout handover and preview the wording on the approved route.
 - [x] Configure and preview separate chat wording and spoken segments for unrecognized arrival replies routed to reception.
@@ -130,6 +131,7 @@ The current admin edits prompt text and voice segments; conversation transitions
 - [x] Simulate Polish welcome replies, including a single arrival date, a complete stay range and the switch to English.
 - [ ] Extend the simulator to additional steps and live parser parity. Validate missing placeholders, unreachable states, loops, required contact/consent paths and terminal states before publishing.
 - [x] Record the selected scenario version and entry channel on new web conversations. Preserve the pin across same-language turns, retries, and later publication or rollback. See [web conversation pinning](scenario-version-records.md#web-conversation-pinning).
+- [x] Verify published prompt and simulator parity across English and Polish chat and voice, including active and fresh conversations after a rollback.
 - [x] Render supported web prompts from the pinned version, with built-in fallbacks and compatibility for unpinned conversations. See [pinned web prompts](scenario-version-records.md#pinned-web-prompts).
 - [x] Use the pinned version for approved browser transition dispatch, from welcome through contact confirmation and receipt. Preserve the booking engine’s consent and booking guarantees. See [pinned browser transitions](scenario-version-records.md#pinned-browser-transitions).
 
