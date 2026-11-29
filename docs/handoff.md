@@ -8,8 +8,9 @@ and uses the original pinned scenario, with the existing English or Polish
 message as the fallback. The simulator previews the same action without
 opening a staff thread.
 
-All 72 focused implementation tests and 28 independent review tests passed.
-Django system and migration drift checks passed.
+All 387 Django tests passed, along with the system and migration drift
+checks. The implementation owner ran 72 focused tests and independent
+review ran 28 focused tests. All passed.
 
 The next 0.6 action is to audit delivery receipt wording in the scenario
 editor and simulator for provider outcomes that still lack configuration.
