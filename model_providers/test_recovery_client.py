@@ -5,7 +5,6 @@ import json
 import os
 import subprocess
 from threading import Thread
-from time import monotonic, sleep
 from unittest.mock import patch
 
 from django.test import SimpleTestCase, override_settings
@@ -20,7 +19,7 @@ RESULT = dict(status="reconciled", reason="operator_reconciled", state=PAYLOAD["
 
 
 @contextmanager
-def recovery_server(body=None, status=200, trickle=False):
+def recovery_server(body=None, status=200):
     calls = []
 
     class Handler(BaseHTTPRequestHandler):
@@ -38,13 +37,7 @@ def recovery_server(body=None, status=200, trickle=False):
                 self.send_header("Location", "/must-not-follow")
             self.end_headers()
             try:
-                if trickle:
-                    for byte in raw:
-                        self.wfile.write(bytes([byte]))
-                        self.wfile.flush()
-                        sleep(0.05)
-                else:
-                    self.wfile.write(raw)
+                self.wfile.write(raw)
             except OSError:
                 pass
 
@@ -106,15 +99,23 @@ class RecoveryClientTests(SimpleTestCase):
         self.assertEqual(calls[0][2], payload)
 
     def test_deadline_leaves_outcome_uncertain_and_next_attempt_reuses_payload(self):
-        with recovery_server(trickle=True) as calls, patch("model_providers.recovery_client.RECOVERY_TIMEOUT", 0.7):
-            started = monotonic()
-            with self.assertRaises(RecoveryTransportError):
-                submit_recovery(PAYLOAD)
-            self.assertLess(monotonic() - started, 3)
-            self.assertEqual(calls[0][2], PAYLOAD)
+        run = subprocess.run
+        expected_call = ("/v1/recover", "Bearer " + TOKEN, PAYLOAD)
+
+        def lose_response(*args, **kwargs):
+            # Let the real worker deliver the POST before simulating an expired parent wait.
+            self.assertEqual(run(*args, **kwargs).returncode, 0)
+            raise subprocess.TimeoutExpired(args[0], kwargs["timeout"])
+
         with recovery_server() as calls:
+            with patch("model_providers.control_operation.subprocess.run", side_effect=lose_response) as process:
+                with self.assertRaisesMessage(RecoveryTransportError, "Recovery outcome is unconfirmed."):
+                    submit_recovery(PAYLOAD)
+                self.assertEqual(process.call_args.kwargs["timeout"], 20)
+                process.assert_called_once()
+            self.assertEqual(calls, [expected_call])
             self.assertEqual(submit_recovery(PAYLOAD), RESULT)
-            self.assertEqual(calls[0][2], PAYLOAD)
+            self.assertEqual(calls, [expected_call, expected_call])
 
     @override_settings(HOTEL_SPEECH_CONTROL_URL="http://127.0.0.1:8093", HOTEL_SPEECH_CONTROL_TOKEN=TOKEN)
     def test_invalid_payload_makes_no_request(self):

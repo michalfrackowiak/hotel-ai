@@ -231,3 +231,5 @@ See the [phased roadmap for versions 0.4–1.0](next-versions-roadmap.md) for pr
 - [x] Implement the inbound phone connector, including English and Polish booking flows, signed callbacks, and retry-safe confirmation.
 - [ ] Route the dedicated mobile number to the connector and place live calls in both languages. This needs a Twilio number or SIP domain, a public HTTPS endpoint, and a carrier forwarding or cellular gateway route.
 - [ ] Add integrations with hotel booking platforms as needed.
+
+- [x] Recovery test reliability: verify an unconfirmed result and identical replay independently of worker startup speed.
