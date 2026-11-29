@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from django.core.exceptions import ValidationError
 
-from .scenario import ARRIVAL_HANDOVER_PROMPTS, DELIVERY_RETRY_PROMPT, _specs
+from .scenario import DELIVERY_RETRY_PROMPT, HANDOVER_OUTCOME_PROMPTS, RETRY_HANDOVER_SOURCE, RETRY_LIMIT_HANDOVER_PROMPT, _specs
 from .scenario_pinning import pinned_scenario_version_id, published_pinned_steps, web_scenario_channel
 from .scenario_step_settings import (
     CHAT_FIELD, OUTCOME_PROMPTS, STEP_PROMPTS, VOICE_FIELD, prompt_bindings, validate_step_configuration,
@@ -46,13 +46,14 @@ def browser_prompt_bindings(state, channel):
     specs = set(_specs(state))
     if (language, "rooms") in specs:
         specs.add((language, "option"))
-    if any((language, prompt) in specs for prompt in ARRIVAL_HANDOVER_PROMPTS):
+    if any((language, prompt) in specs for prompt in HANDOVER_OUTCOME_PROMPTS):
         specs.add((language, "handover"))
     bindings = {}
     for step in STEP_PROMPTS.keys() | OUTCOME_PROMPTS.keys():
         relevant = {
             prompt: fields for prompt, fields in prompt_bindings(language, channel, step).items()
             if (language, prompt) in specs
+            and (prompt != RETRY_LIMIT_HANDOVER_PROMPT or step == state.get(RETRY_HANDOVER_SOURCE))
         }
         if relevant:
             bindings[step] = relevant
@@ -77,8 +78,8 @@ def browser_prompt_overrides(language, channel, bindings, steps):
                 overrides[language, prompt] = _PinnedPrompt(chat_text, tuple(voice_parts))
     fallback = overrides.get((language, "handover"))
     if fallback:
-        for prompt in ARRIVAL_HANDOVER_PROMPTS:
-            if prompt in bindings.get("check_in", {}):
+        for prompt in HANDOVER_OUTCOME_PROMPTS:
+            if any(prompt in step_bindings for step_bindings in bindings.values()):
                 key = (language, prompt)
                 outcome = overrides.get(key, _PinnedPrompt())
                 overrides[key] = _PinnedPrompt(

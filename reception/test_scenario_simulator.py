@@ -493,8 +493,13 @@ class ScenarioSimulatorTests(TestCase):
                 self.assertIsNone(response.context["simulation"])
 
     def test_retry_limit_previews_handover_without_creating_records(self):
+        voice = {"text": "Reception can help with your guest count.", "seconds": 0, "listen": False}
         version = self.make_version(
-            "en", "voice", {"guests": {"retry_limit": 2}}, (("guests", "retry_exhausted", "handover"),),
+            "en", "voice", {
+                "guests": {"retry_limit": 2, "retry_limit_handover_voice_parts": [voice]},
+                "room": {"retry_limit": 1},
+                "handover": {"voice_parts": [{**voice, "text": "Reception will help."}]},
+            }, (("guests", "retry_exhausted", "handover"), ("room", "retry_exhausted", "handover")),
         )
 
         retry = self.preview(version, "guests", reply="garbled party")
@@ -504,12 +509,51 @@ class ScenarioSimulatorTests(TestCase):
         self.assertFalse(retry["retry_handover"])
         self.assertEqual(exhausted["stage"], "handover")
         self.assertTrue(exhausted["retry_handover"])
+        self.assertEqual(exhausted["voice"], [{**voice, "language": "en"}])
+        room = self.preview(version, "room", reply="not a listed room")
+        self.assertEqual(room["stage"], "handover")
+        self.assertEqual(room["voice"][0]["text"], "Reception will help.")
         self.assertEqual(exhausted["decisions"], [
             ("guests", "retry", "guests"), ("guests", "retry_exhausted", "handover"),
         ])
         self.assertFalse(StaffHandover.objects.exists())
         self.assertFalse(Booking.objects.exists())
         self.assertFalse(BookingConfirmation.objects.exists())
+
+    def test_browser_retry_handover_uses_pinned_wording_from_the_original_step_on_resume(self):
+        message = "Reception can help with your departure date."
+        shared = self.make_version("en", "shared", {
+            "check_out": {"retry_limit": 1, "retry_limit_handover_chat_text": message},
+            "guests": {"retry_limit_handover_chat_text": "Reception can help with your guest count."},
+        }, (("check_out", "retry_exhausted", "handover"),))
+        ScenarioVersion.objects.filter(pk=shared.pk).update(published_at=timezone.now())
+        version = self.make_version("en", "chat", base_version=shared)
+        fallback = self.preview(version, "arrival_chat_timeout")
+        self.assertNotEqual(fallback["chat"], message)
+        preview = self.preview(version, "check_out", reply="unclear departure")
+        self.assertEqual(preview["chat"], message)
+        review = review_scenario_selection(version.scenario_id, version.pk, actor=self.staff, action="publish")
+        self.assertIn(message, "\n".join(review.diff))
+        publish_scenario_version(
+            version.scenario_id, version.pk, actor=self.staff, expected_version_id=review.expected_version_id,
+            expected_audit_id=review.expected_audit_id, expected_fingerprint=review.fingerprint,
+        )
+        guest = Client()
+
+        def post(**payload):
+            response = guest.post(
+                reverse("reception-message"), {"language": "en", **payload}, content_type="application/json",
+            )
+            self.assertEqual(response.status_code, 200, response.content)
+            return response.json()
+
+        arrival = post(reset=True)
+        departure = post(revision=arrival["revision"], message="tomorrow")
+        self.assertEqual(departure["stage"], "check_out")
+        exhausted = post(revision=departure["revision"], message="unclear departure")
+        self.assertEqual((exhausted["stage"], exhausted["reply"]), ("handover", message))
+        self.assertEqual(post(start=True, resume=True)["reply"], message)
+        self.assertFalse(StaffHandover.objects.get().messages.exists())
 
     def test_delivery_retry_uses_the_same_pinned_chat_prompt_in_preview_and_live_turn(self):
         version = self.make_version("en", "chat", {"delivery": {
