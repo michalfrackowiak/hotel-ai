@@ -65,6 +65,8 @@ See the [phased roadmap for versions 0.4–1.0](next-versions-roadmap.md) for pr
 
 - [x] 0.7 booking summary and date picker: dedicated chat and voice pages show the draft stay and quote. Guests can pick dates and return to the date, guest or room prompt to make a change before booking. See [handoff and release checks](handoff.md#booking-summary-and-date-picker).
 
+- [x] 0.7 keyboard focus after changing delivery or reconnecting in English and Polish chat and voice.
+
 - [x] 0.7 receptionist handover: a bilingual button on the dedicated voice page stops audio and opens the existing staff text thread. See [handoff and release checks](handoff.md#voice-receptionist-handover).
 
 - [x] 0.8 Google sign-in readiness: assessed the live IP certificate, owned hostname and Google OAuth setup. See [readiness and launch checks](google-guest-signin-readiness.md).

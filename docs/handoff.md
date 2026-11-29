@@ -1,5 +1,17 @@
 # Session handoff
 
+## Reception keyboard focus
+
+Keyboard focus returns to the first delivery option after changing the
+delivery method. Reconnect keeps its retry control focused on failure and
+returns focus to the composer after recovery. A control the guest focused
+while waiting keeps focus.
+
+Twelve headless Chromium cases passed across English and Polish chat and
+voice at mobile viewport width. Independent review passed 13 Django tests
+and the JavaScript syntax and whitespace checks.
+
+
 ## Quote decision retry wording
 
 Staff can set separate chat wording and spoken segments for an unrecognized
