@@ -1,5 +1,6 @@
 import json
 import time
+from uuid import uuid4
 from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -16,7 +17,7 @@ from django.urls import reverse
 from django.utils import timezone
 from google.auth import crypt, jwt
 
-from bookings.models import Booking, BookingConfirmation, Price, Room
+from bookings.models import Booking, BookingConfirmation, Client as BookingClient, Price, Room
 from bookings.services import BookingError, confirm_booking
 from reception.models import Conversation, StaffHandover
 from reception.session_continuity import CONVERSATION_SESSION_KEY
@@ -69,6 +70,54 @@ class GoogleGuestSignInTests(TestCase):
         clone = Client()
         clone.cookies[settings.SESSION_COOKIE_NAME] = (client or self.client).session.session_key
         return clone
+
+    def test_stays_show_only_bounded_owner_records_without_contact_data(self):
+        self.login_guest()
+        owner = GuestAccount.objects.get(google_subject=SUBJECT)
+        other = GuestAccount.objects.create(google_subject="fictional-other-owner")
+        contact = BookingClient.objects.create(name="Private guest", email="same@example.com")
+        room = Room.objects.create(code="ROOM-DEMO", capacity=2)
+        today = timezone.localdate()
+        owned = []
+        for day, account in enumerate([owner] * 22 + [other, None]):
+            arrival = today + timedelta(days=day)
+            booking = Booking.objects.create(
+                room=room, client=contact, guest_account=account, check_in=arrival, check_out=arrival + timedelta(days=1),
+                guests=2, nightly_rate=120, idempotency_key=uuid4(),
+            )
+            owned.append(booking)
+        url = reverse("guest-stays")
+        result = self.client.get(url, {"lang": "pl", "account": other.pk})
+        self.assertContains(result, "Moje pobyty")
+        self.assertContains(result, "ROOM-DEMO")
+        self.assertContains(result, str(owned[21].reference))
+        self.assertEqual([stay["reference"] for stay in result.context["stays"]], [
+            booking.reference for booking in reversed(owned[2:22])
+        ])
+        for booking in (*owned[:2], *owned[22:]):
+            self.assertNotContains(result, str(booking.reference))
+        self.assertNotContains(result, contact.email)
+        self.assertNotContains(result, contact.name)
+        self.assertIn("no-store", result.headers["Cache-Control"])
+        self.assertEqual(self.client.head(url).content, b"")
+
+    def test_stays_respect_session_host_flag_and_staff_gates(self):
+        url = reverse("guest-stays")
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.login_guest()
+        self.assertContains(self.client.get(url), "This account has no bookings yet.")
+        self.assertContains(self.client.get(reverse("reception-chat"), {"lang": "en"}), "My stays")
+        with self.settings(HOTEL_GOOGLE_GUEST_SIGNIN_ENABLED=False):
+            self.assertEqual(self.client.get(url).status_code, 404)
+        with self.settings(ALLOWED_HOSTS=["testserver", "legacy.example.test"]):
+            self.assertEqual(self.client.get(url, HTTP_HOST="legacy.example.test").status_code, 404)
+        old = self.clone_cookie()
+        self.login_guest(subject="new-fictional-owner")
+        self.assertEqual(old.get(url).status_code, 403)
+        self.assertEqual(self.client.post(url).status_code, 405)
+        staff = get_user_model().objects.create_user(username="fixture-staff-stays", is_staff=True)
+        self.client.force_login(staff)
+        self.assertEqual(self.client.get(url).status_code, 403)
 
     def prepare_booking(self, client=None, *, days=1):
         room, _ = Room.objects.get_or_create(code="FIXTURE-ROOM", defaults={"capacity": 2})

@@ -2,6 +2,7 @@
     data-nonce-url="{% url 'guest-google-nonce' %}" data-sign-in-url="{% url 'guest-google-sign-in' %}"
     data-sign-out-url="{% url 'guest-sign-out' %}" data-session-url="{% url 'guest-session' %}">
     {% if guest_signed_in %}
+    <a href="{% url 'guest-stays' %}?lang={{ language }}" class="quiet-button">{% if language == "pl" %}Moje pobyty{% else %}My stays{% endif %}</a>
     <button id="guest-sign-out" type="button" class="quiet-button">{% if language == "pl" %}Wyloguj się{% else %}Sign out{% endif %}</button>
     <p>{% if language == "pl" %}Zalogowano na konto gościa.{% else %}Signed in to your guest account.{% endif %}</p>
     {% else %}

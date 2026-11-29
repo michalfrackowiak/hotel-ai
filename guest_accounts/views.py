@@ -11,11 +11,13 @@ from django.db.models.functions import Now
 from django.http import JsonResponse
 from django.http.request import UnreadablePostError, split_domain_port
 from django.middleware.csrf import rotate_token
+from django.shortcuts import render
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST, require_safe
 
+from bookings.models import Booking
 from reception.session_continuity import preserve_conversation_for_rotation
 
 from .google_identity import InvalidCredential, VerificationUnavailable, verify_google_credential
@@ -28,6 +30,7 @@ CHALLENGE_AGE = timedelta(minutes=5)
 MAX_CHALLENGE_ATTEMPTS = 5
 MAX_CREDENTIAL_BYTES = 4096
 MAX_BODY_BYTES = MAX_CREDENTIAL_BYTES + 128
+STAY_LIST_LIMIT = 20
 GOOGLE_CLIENT_ID = re.compile(r"[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com")
 JWT_SHAPE = re.compile(r"[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+")
 
@@ -113,6 +116,25 @@ def session_status(request):
     if error := _access_error(request):
         return error
     return JsonResponse({"signed_in": guest_signed_in(request.session)})
+
+
+@never_cache
+@require_safe
+def stays(request):
+    if error := _access_error(request):
+        return error
+    account_id = _guest_account_id(request.session)
+    if account_id is None:
+        return _error("guest_sign_in_required", 403)
+    bookings = list(Booking.objects.filter(
+        Exists(_live_session(request.session.session_key)), guest_account_id=account_id,
+    ).order_by("-check_in", "-pk").values("room__code", "check_in", "check_out", "reference")[:STAY_LIST_LIMIT + 1])
+    return render(request, "guest_accounts/stays.html", {
+        "language": "pl" if request.GET.get("lang") == "pl" else "en",
+        "stays": bookings[:STAY_LIST_LIMIT],
+        "more_stays": len(bookings) > STAY_LIST_LIMIT,
+        "stay_limit": STAY_LIST_LIMIT,
+    })
 
 
 @never_cache

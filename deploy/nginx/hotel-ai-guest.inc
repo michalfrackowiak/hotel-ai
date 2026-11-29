@@ -7,6 +7,13 @@ location = /guest/session { return 404; }
 location = /guest/google/nonce { return 404; }
 location = /guest/google/sign-in { return 404; }
 location = /guest/sign-out { return 404; }
+location = /guest/stays { return 404; }
+
+location = /guest/stays/ {
+    limit_req zone=hotel_ai_guest burst=5 nodelay;
+    limit_req_status 429;
+    proxy_pass http://127.0.0.1:8080/guest/stays/;
+}
 
 location = /guest/session/ {
     limit_req zone=hotel_ai_guest burst=5 nodelay;

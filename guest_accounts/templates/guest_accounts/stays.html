@@ -1,0 +1,43 @@
+{% load static %}
+<!doctype html>
+<html lang="{{ language }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>{% if language == "pl" %}Moje pobyty{% else %}My stays{% endif %} · Neptun Resort</title>
+    <link rel="stylesheet" href="{% static 'reception/reception.css' %}">
+</head>
+<body>
+    {% include "reception/_header.html" with active_page="stays" %}
+    <main class="booking-layout">
+        <section class="intro" aria-labelledby="stays-title">
+            <h1 id="stays-title">{% if language == "pl" %}Moje pobyty{% else %}My stays{% endif %}</h1>
+            {% if more_stays %}
+            <p>{% if language == "pl" %}Wyświetlamy {{ stay_limit }} pobytów o najpóźniejszej dacie przyjazdu.{% else %}Showing the {{ stay_limit }} stays with the latest check-in dates.{% endif %}</p>
+            {% endif %}
+        </section>
+        {% for stay in stays %}
+        <section class="lookup-result" aria-labelledby="stay-{{ forloop.counter }}">
+            <h2 id="stay-{{ forloop.counter }}">{% if language == "pl" %}Pokój{% else %}Room{% endif %} {{ stay.room__code }}</h2>
+            <dl>
+                <div>
+                    <dt>{% if language == "pl" %}Zameldowanie{% else %}Check-in{% endif %}</dt>
+                    <dd><time datetime="{{ stay.check_in|date:'Y-m-d' }}">{% if language == "pl" %}{{ stay.check_in|date:"d.m.Y" }}{% else %}{{ stay.check_in|date:"Y-m-d" }}{% endif %}</time></dd>
+                </div>
+                <div>
+                    <dt>{% if language == "pl" %}Wymeldowanie{% else %}Check-out{% endif %}</dt>
+                    <dd><time datetime="{{ stay.check_out|date:'Y-m-d' }}">{% if language == "pl" %}{{ stay.check_out|date:"d.m.Y" }}{% else %}{{ stay.check_out|date:"Y-m-d" }}{% endif %}</time></dd>
+                </div>
+                <div>
+                    <dt>{% if language == "pl" %}Numer potwierdzenia{% else %}Confirmation number{% endif %}</dt>
+                    <dd>{{ stay.reference }}</dd>
+                </div>
+            </dl>
+        </section>
+        {% empty %}
+        <p>{% if language == "pl" %}Na tym koncie nie ma jeszcze rezerwacji.{% else %}This account has no bookings yet.{% endif %}</p>
+        {% endfor %}
+    </main>
+</body>
+</html>

@@ -84,6 +84,8 @@ See the [phased roadmap for versions 0.4–1.0](next-versions-roadmap.md) for pr
 
 - [x] 0.8 verified ownership for new browser conversational bookings.
 
+- [x] 0.8 account stay list for bookings linked to a verified guest account.
+
 - [ ] 0.8 Google guest pilot: verify real bilingual sign-in and anonymous booking on the approved hostname with the hotel Google web client.
 
 ## Alpha

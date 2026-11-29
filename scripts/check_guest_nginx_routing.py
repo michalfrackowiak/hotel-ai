@@ -82,7 +82,7 @@ def verify_routes(port):
         # The slashless form must neither redirect nor reach the backend.
         assert request(port, PILOT, method, path.rstrip("/"))[0] == 404, path
 
-    for path in ("/guest/", "/guest/google/extra/", "/guest/sign-out/extra/"):
+    for path in ("/guest/", "/guest/google/extra/", "/guest/sign-out/extra/", "/guest/stays/extra/"):
         assert request(port, PILOT, "GET", path)[0] == 404, path
 
     sign_in = "/guest/google/sign-in/"
@@ -91,6 +91,13 @@ def verify_routes(port):
 
     statuses = [request(port, PILOT, "GET", "/guest/session/")[0] for _ in range(8)]
     assert 429 in statuses and all(status in (200, 429) for status in statuses), statuses
+    stays = "/guest/stays/"
+    for host in (IP_HOST, "unknown.example.test"):
+        assert request(port, host, "GET", stays)[0] == 404
+    assert request(port, PILOT, "GET", stays.rstrip("/"))[0] == 404
+    # The guest credential checks deliberately saturated this shared rate limit.
+    time.sleep(5.1)
+    assert request(port, PILOT, "GET", stays) == (200, f"GET {stays} {PILOT}")
     assert request(port, PILOT, "GET", "/chat/")[0] == 200
     assert request(port, IP_HOST, "GET", "/voice/")[0] == 200
 

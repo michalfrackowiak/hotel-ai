@@ -50,6 +50,13 @@ The next 0.7 increment covers keyboard focus after changing delivery method
 or reconnecting. Optional 0.6 graph steps still need an approved booking action
 and acceptance criteria for where staff can place it.
 
+## Guest stay list
+
+The approved Google guest host exposes a bilingual, uncached list of up to
+20 stays linked to the signed-in account. It shows room, dates, and booking
+reference. The implementation and independent review passed 22 and 18
+focused tests, respectively. Hosted checks cover the Nginx route.
+
 ## Quote decision retry wording
 
 Staff can set separate chat wording and spoken segments for an unrecognized
