@@ -9,7 +9,7 @@ from django.utils.decorators import method_decorator
 from django.views.decorators.http import require_http_methods
 
 from .models import Scenario, ScenarioPublication, ScenarioStep, ScenarioTransition, ScenarioVersion
-from .scenario import DELIVERY_RETRY_PROMPT, HANDOVER_OUTCOME_PROMPTS, default_chat_text, default_voice_parts
+from .scenario import PRIMARY_RETRY_PROMPTS, HANDOVER_OUTCOME_PROMPTS, default_chat_text, default_voice_parts
 from .scenario_answers import MAX_ANSWER_LABEL, ROOM_ANSWER_LABEL, answer_label_defaults, answer_label_fields
 from .scenario_editor import ARRIVAL_KEYS, VoicePartsField, _fields, _placeholder_help
 from .scenario_step_settings import (
@@ -412,10 +412,11 @@ class ScenarioStepDraftForm(forms.ModelForm):
         for key, fields in prompt_bindings(scenario.language, scenario.channel, step.key).items():
             chat_name, voice_name = fields.get(CHAT_FIELD), fields.get(VOICE_FIELD)
             prompt_default_source = default_source
-            if key == DELIVERY_RETRY_PROMPT:
-                prompt_default_source = "the usual delivery prompt"
+            if key in PRIMARY_RETRY_PROMPTS.values():
+                name = "quote" if step.key == "confirm" else "delivery"
+                prompt_default_source = f"the usual {name} prompt"
                 if step.version.base_version_id:
-                    prompt_default_source = "the shared retry wording when available, otherwise the usual delivery prompt"
+                    prompt_default_source = f"the shared retry wording when available, otherwise the usual {name} prompt"
             if key in HANDOVER_OUTCOME_PROMPTS:
                 prompt_default_source = "the usual handover prompt"
                 if step.version.base_version_id:

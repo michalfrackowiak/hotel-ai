@@ -5,7 +5,7 @@ import logging
 from .conversation import _terminal, advance
 from .models import ScenarioTransition
 from .scenario import (
-    ARRIVAL_TIMEOUT_HANDOVER_PROMPT, ARRIVAL_UNRECOGNIZED_HANDOVER_PROMPT, DELIVERY_RETRY_PROMPT,
+    ARRIVAL_TIMEOUT_HANDOVER_PROMPT, ARRIVAL_UNRECOGNIZED_HANDOVER_PROMPT, PRIMARY_RETRY_PROMPTS,
     RETRY_HANDOVER_SOURCE, RETRY_LIMIT_HANDOVER_PROMPT, set_prompt,
 )
 from .scenario_pinning import pinned_scenario_version_id, published_pinned_steps
@@ -75,8 +75,8 @@ def advance_counted_turn(state, text, parsed, resolve_transition, get_retry_limi
 
     result = advance_pinned_turn(state, text, parsed, resolve_transition=resolve, **options)
     if retried and result["stage"] == stage:
-        if stage == "delivery":
-            set_prompt(result, DELIVERY_RETRY_PROMPT)
+        if prompt := PRIMARY_RETRY_PROMPTS.get(stage):
+            set_prompt(result, prompt, result.get("prompt_values"), tail=result.get("prompt_tail"))
         if limit := get_retry_limit():
             previous_count = state.get(RETRY_COUNT, 0)
             if type(previous_count) is not int or not 0 <= previous_count <= limit:

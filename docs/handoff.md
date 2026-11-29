@@ -1,5 +1,21 @@
 # Session handoff
 
+## Quote decision retry wording
+
+Staff can set separate chat wording and spoken segments for an unrecognized
+quote decision. The retry retains the room, dates, guest count, and price
+from the current quote. Blank retry wording inherits the shared setting
+when available and falls back to the usual quote prompt. The simulator and
+live browser use the approved retry route. Explicit approval, decline, and
+retry-limit handover keep their existing behavior.
+
+All 390 Django tests passed, including the owner's 69 focused tests.
+Independent review approved the diff after 29 simulator and rendering tests.
+Django system and migration drift checks passed.
+
+The next 0.6 action is to audit unrecognized room selection replies for
+configurable retry wording that preserves the offered rooms and prices.
+
 ## Delivery receipt simulator coverage
 
 The scenario editor already exposes the waiting, pending, unverified,
