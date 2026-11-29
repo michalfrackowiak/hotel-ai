@@ -10,7 +10,10 @@
             <a href="{{ availability_url }}{% if language == 'pl' %}?lang=pl{% endif %}"{% if active_page == 'availability' %} aria-current="page"{% endif %}>{% if language == "pl" %}Dostępność pokoi{% else %}Room availability{% endif %}</a>
             <a href="{{ booking_url }}{% if language == 'pl' %}?lang=pl{% endif %}"{% if active_page == 'booking' %} aria-current="page"{% endif %}>{% if language == "pl" %}Moja rezerwacja{% else %}My booking{% endif %}</a>
         </nav>
-        {% if active_page == "booking" %}
+        {% if active_page == "stays" %}
+            {% url 'guest-stays' as stays_url %}
+            {% include "reception/_languages.html" with page_url=stays_url %}
+        {% elif active_page == "booking" %}
             {% with page_url=booking_url %}{% include "reception/_languages.html" %}{% endwith %}
         {% elif active_page == "availability" %}
             {% if token and stay and not booking and not error %}
