@@ -13,13 +13,14 @@ from .scenario import PRIMARY_RETRY_PROMPTS, HANDOVER_OUTCOME_PROMPTS, default_c
 from .scenario_answers import MAX_ANSWER_LABEL, ROOM_ANSWER_LABEL, answer_label_defaults, answer_label_fields
 from .scenario_editor import ARRIVAL_KEYS, VoicePartsField, _fields, _placeholder_help
 from .scenario_step_settings import (
-    ARRIVAL_INPUT_CHOICES, ARRIVAL_INPUT_FIELD, CHAT_FIELD, MAX_CHAT_TEXT, MAX_RETRY_LIMIT, MAX_SILENCE_SECONDS,
+    ARRIVAL_INPUT_CHOICES, ARRIVAL_INPUT_FIELD, CHAT_FIELD, DATE_ERROR_TEXT_FIELD, MAX_CHAT_TEXT, MAX_DATE_ERROR_TEXT,
+    MAX_RETRY_LIMIT, MAX_SILENCE_SECONDS,
     NUMERIC_DATE_ORDER_FIELD, NUMERIC_DATE_ORDER_LABELS, OUTCOME_PROMPTS, PARSER_CORRECTIONS_CHOICES,
     PARSER_CORRECTIONS_FIELD, PARSER_CORRECTIONS_LABELS,
     PARSER_FALLBACK_CHOICES, PARSER_FALLBACK_FIELD, PARSER_FALLBACK_LABELS, RETRY_LIMIT_FIELD,
     SILENCE_WINDOW_FIELD, VOICE_FIELD, VOICE_INTERRUPTION_CHOICES,
     VOICE_INTERRUPTION_FIELD, VOICE_INTERRUPTION_LABELS, VOICE_TIMEOUT_CHOICES, VOICE_TIMEOUT_FIELD,
-    VOICE_TIMEOUT_LABELS, numeric_date_order_override, outcome_field, parser_corrections_mode, parser_fallback_mode,
+    VOICE_TIMEOUT_LABELS, date_error_text, numeric_date_order_override, outcome_field, parser_corrections_mode, parser_fallback_mode,
     prompt_bindings, prompt_fields,
     silence_window_seconds, validate_step_configuration, voice_interruption_mode, voice_timeout_mode,
 )
@@ -370,6 +371,10 @@ class ScenarioStepDraftForm(forms.ModelForm):
             "ISO dates and reviewed corrections keep their existing interpretation."
         ),
     )
+    date_error_text = forms.CharField(
+        required=False, label="Calendar validation message", max_length=MAX_DATE_ERROR_TEXT,
+        help_text="Shown when the booking calendar rejects selected dates. Leave blank to use shared or built-in wording.",
+    )
     chat_text = forms.CharField(
         required=False, max_length=MAX_CHAT_TEXT, label="Chat wording", widget=forms.Textarea(attrs={"rows": 4}),
     )
@@ -389,7 +394,8 @@ class ScenarioStepDraftForm(forms.ModelForm):
         scenario = step.version.scenario if step.pk else None
         applicable_fields = prompt_fields(scenario.language, scenario.channel, step.key) if scenario else ()
         settings = (
-            ARRIVAL_INPUT_FIELD, NUMERIC_DATE_ORDER_FIELD, RETRY_LIMIT_FIELD, SILENCE_WINDOW_FIELD, VOICE_INTERRUPTION_FIELD,
+            ARRIVAL_INPUT_FIELD, NUMERIC_DATE_ORDER_FIELD, DATE_ERROR_TEXT_FIELD, RETRY_LIMIT_FIELD, SILENCE_WINDOW_FIELD,
+            VOICE_INTERRUPTION_FIELD,
             VOICE_TIMEOUT_FIELD, PARSER_FALLBACK_FIELD, PARSER_CORRECTIONS_FIELD,
         )
         for name in (CHAT_FIELD, VOICE_FIELD, *settings):
@@ -413,7 +419,7 @@ class ScenarioStepDraftForm(forms.ModelForm):
             chat_name, voice_name = fields.get(CHAT_FIELD), fields.get(VOICE_FIELD)
             prompt_default_source = default_source
             if key in PRIMARY_RETRY_PROMPTS.values():
-                name = "quote" if step.key == "confirm" else "delivery"
+                name = {"confirm": "quote", "contact_confirm": "contact review"}.get(step.key, step.key)
                 prompt_default_source = f"the usual {name} prompt"
                 if step.version.base_version_id:
                     prompt_default_source = f"the shared retry wording when available, otherwise the usual {name} prompt"
@@ -498,6 +504,7 @@ class ScenarioStepAdmin(ScenarioDraftAdmin):
             labels = ("answer_button_labels",) if answer_label_fields(scenario.language, scenario.channel, obj.key) else ()
             parser = ("arrival_input_setting",) if ARRIVAL_INPUT_FIELD in prompts else ()
             date_order = ("numeric_date_order_setting",) if NUMERIC_DATE_ORDER_FIELD in prompts else ()
+            date_error = ("date_error_text_setting",) if DATE_ERROR_TEXT_FIELD in prompts else ()
             fallback = ("parser_fallback_setting",) if PARSER_FALLBACK_FIELD in prompts else ()
             corrections = ("parser_corrections_setting",) if PARSER_CORRECTIONS_FIELD in prompts else ()
             retry = ("retry_limit_setting",) if RETRY_LIMIT_FIELD in prompts else ()
@@ -505,7 +512,7 @@ class ScenarioStepAdmin(ScenarioDraftAdmin):
             interruption = ("voice_interruption_setting",) if VOICE_INTERRUPTION_FIELD in prompts else ()
             timeout = ("voice_timeout_setting",) if VOICE_TIMEOUT_FIELD in prompts else ()
             return (
-                *self.fields, *primary, *summary, *labels, *parser, *date_order, *fallback, *corrections,
+                *self.fields, *primary, *summary, *labels, *parser, *date_order, *date_error, *fallback, *corrections,
                 *retry, *silence, *interruption, *timeout,
             )
         fields = (*self.fields, *prompts)
@@ -572,6 +579,10 @@ class ScenarioStepAdmin(ScenarioDraftAdmin):
     @admin.display(description="Numeric date order")
     def numeric_date_order_setting(self, obj):
         return NUMERIC_DATE_ORDER_LABELS.get(numeric_date_order_override(obj.configuration), "Shared or language setting")
+
+    @admin.display(description="Calendar validation message")
+    def date_error_text_setting(self, obj):
+        return date_error_text(obj.configuration) or "Shared or built-in wording"
 
     @admin.display(description="Reviewed parser corrections")
     def parser_corrections_setting(self, obj):

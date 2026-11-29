@@ -4,7 +4,10 @@ from dataclasses import dataclass
 
 from django.core.exceptions import ValidationError
 
-from .scenario import HANDOVER_OUTCOME_PROMPTS, PRIMARY_RETRY_PROMPTS, RETRY_HANDOVER_SOURCE, RETRY_LIMIT_HANDOVER_PROMPT, _specs
+from .scenario import (
+    HANDOVER_OUTCOME_PROMPTS, RETRY_HANDOVER_SOURCE, RETRY_LIMIT_HANDOVER_PROMPT, RETRY_PRIMARY_PROMPTS,
+    ROOM_RETRY_PROMPT, _specs,
+)
 from .scenario_pinning import pinned_scenario_version_id, published_pinned_steps, web_scenario_channel
 from .scenario_step_settings import (
     CHAT_FIELD, OUTCOME_PROMPTS, STEP_PROMPTS, VOICE_FIELD, prompt_bindings, validate_step_configuration,
@@ -44,7 +47,7 @@ def browser_prompt_bindings(state, channel):
     """Select prompt bindings relevant to the current reply."""
     language = state["language"]
     specs = set(_specs(state))
-    if (language, "rooms") in specs:
+    if (language, "rooms") in specs or (language, ROOM_RETRY_PROMPT) in specs:
         specs.add((language, "option"))
     if any((language, prompt) in specs for prompt in HANDOVER_OUTCOME_PROMPTS):
         specs.add((language, "handover"))
@@ -71,9 +74,10 @@ def browser_prompt_overrides(language, channel, bindings, steps):
         for prompt, fields in bindings[step].items():
             chat_text = configuration.get(fields.get(CHAT_FIELD), "")
             voice_parts = configuration.get(fields.get(VOICE_FIELD), ())
-            if prompt == PRIMARY_RETRY_PROMPTS.get(step):
-                chat_text = chat_text or configuration.get(CHAT_FIELD, "")
-                voice_parts = voice_parts or configuration.get(VOICE_FIELD, ())
+            if primary := RETRY_PRIMARY_PROMPTS.get(prompt):
+                primary_fields = prompt_bindings(language, channel, step)[primary]
+                chat_text = chat_text or configuration.get(primary_fields.get(CHAT_FIELD), "")
+                voice_parts = voice_parts or configuration.get(primary_fields.get(VOICE_FIELD), ())
             if chat_text or voice_parts:
                 overrides[language, prompt] = _PinnedPrompt(chat_text, tuple(voice_parts))
     fallback = overrides.get((language, "handover"))

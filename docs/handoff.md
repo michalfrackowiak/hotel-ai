@@ -13,6 +13,32 @@ migration drift checks. Independent review passed 61 focused tests.
 The next account increment is a read-only list of stays linked to the
 signed-in guest. Historical claims need an approved ownership challenge.
 
+## Room and contact retries, calendar validation, and publication parity
+
+Room and contact confirmation steps can use separate wording and spoken
+segments for unrecognized replies. The simulator and live browser render the
+same retries with the current room offers and prices or the email or SMS
+readback. The configured retry limit still takes precedence.
+
+The browser date picker can display a scenario-specific rejection message for
+arrival and departure. The Polish welcome follows the arrival setting. An
+invalid selection keeps the current draft and revision, and an unset message
+uses the localized default. The status appears in publication review. The
+simulator continues to preview replies entered as text or speech.
+
+The publication regression matrix covers English and Polish chat and voice.
+An active draft keeps its original version through publication and rollback,
+and a fresh draft uses the active selection. Each of the four scopes compares
+the live response with the corresponding admin preview.
+
+All 393 Django tests passed before the departure-specific regression was
+added. The booking draft suite passed all eight tests with that final case.
+Independent review, Django system and migration drift checks, JavaScript
+syntax, and diff whitespace checks passed.
+
+The next 0.7 increment covers keyboard focus after changing delivery method
+or reconnecting. Optional 0.6 graph steps still need an approved booking action
+and acceptance criteria for where staff can place it.
 
 ## Quote decision retry wording
 
