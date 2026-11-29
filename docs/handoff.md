@@ -1,5 +1,18 @@
 # Session handoff
 
+## Guest booking ownership
+
+New browser conversational bookings link to the verified guest account at
+final confirmation. The owner is saved in the booking transaction, and
+replaying the same key with a different owner returns a conflict. Existing
+bookings are untouched. A linked account is protected from deletion until
+an account retention and deletion policy is implemented.
+
+The implementation owner passed 94 focused tests, system checks, and
+migration drift checks. Independent review passed 61 focused tests.
+The next account increment is a read-only list of stays linked to the
+signed-in guest. Historical claims need an approved ownership challenge.
+
 ## Room and contact retries, calendar validation, and publication parity
 
 Room and contact confirmation steps can use separate wording and spoken
