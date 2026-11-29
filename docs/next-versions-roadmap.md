@@ -121,6 +121,7 @@ The current admin edits prompt text and voice segments; conversation transitions
 - [x] Simulate bilingual delivery choice and email or phone entry up to contact review.
 - [x] Simulate email and SMS contact review decisions and the initial receipt with a fictional booking reference.
 - [x] Simulate email and SMS receipt polling outcomes with fictional delivery statuses and no provider calls.
+- [x] Audit editable receipt wording and preview remaining delivery statuses, including scheduled SMS retries before and at the receipt deadline.
 - [x] Simulate Polish welcome timeout and bilingual arrival timeout, including the final voice window and **Continue in chat**.
 - [x] Simulate a reply with prior consecutive retries and preview retry-limit handover without opening a staff conversation.
 - [x] Preview fictional reviewed parser corrections for arrival, departure, guest count, room selection, email and phone without accessing saved samples.

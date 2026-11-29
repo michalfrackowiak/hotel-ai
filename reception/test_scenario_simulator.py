@@ -68,6 +68,45 @@ class ScenarioSimulatorTests(TestCase):
         self.assertEqual({part["language"] for part in preview["voice"]}, {"en"})
         self.assertEqual(preview["decisions"], [])
 
+    def test_receipt_preview_covers_waiting_and_unverified_delivery_outcomes(self):
+        for language, method, waiting, unverified, reference, channel in (
+            ("en", "email", "Waiting for confirmation.", "We could not verify {channel}.", "Code {reference}.", "email"),
+            ("pl", "sms", "Czekamy na potwierdzenie.", "Nie potwierdziliśmy wysyłki {channel}.", "Kod {reference}.", "SMS-em"),
+        ):
+            with self.subTest(language=language, method=method):
+                version = self.make_version(language, "chat", {
+                    "delivery_pending": {"receipt_waiting_chat_text": waiting},
+                    "completed": {
+                        "receipt_unconfirmed_chat_text": unverified,
+                        "receipt_reference_chat_text": reference,
+                    },
+                })
+                with patch("reception.receipt.BookingConfirmation.objects.filter", side_effect=AssertionError):
+                    waiting_outcomes = ("pending_waiting", "retry_waiting") if method == "sms" else ("pending_waiting",)
+                    for receipt_outcome in waiting_outcomes:
+                        before = self.preview(version, f"receipt_{method}", receipt_outcome=receipt_outcome)
+                        self.assertEqual((before["stage"], before["chat"]), ("delivery_pending", waiting))
+                        self.assertEqual(before["decisions"], [("delivery_pending", "retry", "delivery_pending")])
+                    unverified_outcomes = ("failed", "uncertain", "missing")
+                    if method == "sms":
+                        unverified_outcomes += ("retry_unverified",)
+                    for receipt_outcome in unverified_outcomes:
+                        result = self.preview(version, f"receipt_{method}", receipt_outcome=receipt_outcome)
+                        self.assertEqual(result["stage"], "completed")
+                        self.assertEqual(result["decisions"], [("delivery_pending", "dispatch_unverified", "completed")])
+                        self.assertIn(unverified.format(channel=channel), result["chat"])
+                        self.assertIn(reference.format(reference="DEMO-REFERENCE"), result["chat"])
+        self.assertFalse(BookingConfirmation.objects.exists())
+
+    def test_receipt_preview_rejects_sms_retry_statuses_for_email(self):
+        version = self.make_version("en", "chat")
+        url = reverse("admin:reception_scenarioversion_flow", args=[version.pk])
+        for outcome in ("retry_waiting", "retry_unverified"):
+            response = self.client.post(url, {"stage": "receipt_email", "receipt_outcome": outcome})
+            self.assertEqual(response.status_code, 200)
+            self.assertIsNone(response.context["simulation"])
+            self.assertIn("SMS receipts only", response.context["simulation_form"].errors["receipt_outcome"][0])
+
     def test_requested_handover_uses_distinct_pinned_chat_wording_on_the_voice_page(self):
         message = "Napisz do recepcji tutaj."
         version = self.make_version("pl", "voice", {"handover": {
