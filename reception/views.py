@@ -38,7 +38,7 @@ from .scenario_pinning import (
 from .scenario_step_settings import (
     ALLOW_VOICE_SKIP, ARRIVAL_INPUT_FIELD, CONTINUE_IN_CHAT, PARSER_CORRECTIONS_STEPS, REQUIRE_ARRIVAL_RANGE,
     SILENCE_WINDOW_STEPS, STAY_PARSER_STEPS, VOICE_INTERRUPTION_STEPS, VOICE_TIMEOUT_STEPS, allows_model_fallback,
-    allows_parser_corrections, numeric_date_order_override, silence_window_seconds, voice_interruption_mode,
+    allows_parser_corrections, date_error_text, numeric_date_order_override, silence_window_seconds, voice_interruption_mode,
     voice_timeout_mode,
 )
 from .session_continuity import active_conversations, conversation_id, open_conversation
@@ -145,13 +145,15 @@ def _result(state, *, stale=False, cursor=0, date_error=False):
     if draft := summary(state):
         payload["booking_summary"] = draft
     if state["stage"] in DATE_STAGES:
-        arrival_configuration = (
+        date_configuration = (
             _pinned_step_configuration(state, "check_in") if state["stage"] == "welcome" else step_configuration
         )
-        if picker := date_picker(state, require_range=_requires_arrival_range(arrival_configuration)):
+        if picker := date_picker(state, require_range=_requires_arrival_range(date_configuration)):
             payload["date_picker"] = picker
-    if date_error:
-        payload["date_error"] = True
+        if date_error:
+            payload["date_error"] = True
+            if message := date_error_text(date_configuration):
+                payload["date_error_text"] = message
     if state["stage"] in SILENCE_WINDOW_STEPS and (seconds := silence_window_seconds(step_configuration)):
         payload["voice_silence_seconds"] = seconds
     if state["stage"] in VOICE_INTERRUPTION_STEPS and voice_interruption_mode(step_configuration) == ALLOW_VOICE_SKIP:

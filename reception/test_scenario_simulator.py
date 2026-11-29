@@ -12,7 +12,7 @@ from . import scenario_simulator
 from .conversation import new_conversation
 from .models import Conversation, ParserSample, Scenario, ScenarioStep, ScenarioTransition, ScenarioVersion, StaffHandover
 from .scenario_dispatch import RETRY_COUNT, advance_pinned_turn
-from .scenario_publication import publish_scenario_version, review_scenario_selection
+from .scenario_publication import publish_scenario_version, review_scenario_selection, rollback_scenario_version
 from .scenario_validation import APPROVED_STEPS, APPROVED_TRANSITIONS
 
 
@@ -56,6 +56,84 @@ class ScenarioSimulatorTests(TestCase):
         self.assertEqual(response.context["flow_errors"], [])
         self.assertEqual(response.context["simulation_form"].errors, {})
         return response.context["simulation"]
+
+    @override_settings(HOTEL_PIPER_URL="http://127.0.0.1:1234")
+    @patch("django.utils.timezone.localdate", return_value=date(2030, 1, 1))
+    def test_published_browser_scopes_keep_pinned_prompts_through_replacement_and_rollback(self, _today):
+        def select(version, action="publish"):
+            review = review_scenario_selection(version.scenario_id, version.pk, actor=self.staff, action=action)
+            operation = publish_scenario_version if action == "publish" else rollback_scenario_version
+            operation(
+                version.scenario_id, version.pk, actor=self.staff, expected_version_id=review.expected_version_id,
+                expected_audit_id=review.expected_audit_id, expected_fingerprint=review.fingerprint,
+            )
+
+        def turn(guest, language, **payload):
+            response = guest.post(
+                reverse("reception-message"), {"language": language, **payload}, content_type="application/json",
+            )
+            self.assertEqual(response.status_code, 200, response.content)
+            return response.json()
+
+        scopes = {}
+        for language, channel in (("en", "chat"), ("en", "voice"), ("pl", "chat"), ("pl", "voice")):
+            scenario = Scenario.objects.create(language=language, channel=channel)
+            versions = []
+            for number in (1, 2):
+                text = f"{language} {channel} {number}: " + (
+                    "When will you leave?" if language == "en" else "Kiedy kończy się pobyt?"
+                )
+                configuration = (
+                    {"voice_parts": [{"text": text, "seconds": 0, "listen": False}]}
+                    if channel == "voice" else {"chat_text": text}
+                )
+                version = self.make_version(
+                    language, channel, {"check_out": configuration}, scenario=scenario, number=number,
+                )
+                versions.append((version, text))
+            select(versions[0][0])
+            scopes[(language, channel)] = versions
+
+        for (language, channel), ((original, original_text), (replacement, replacement_text)) in scopes.items():
+            with self.subTest(language=language, channel=channel):
+                voice = channel == "voice"
+                entry_payload = {"voice": True} if voice else {}
+                reply_payload = {"voice": True, "transcript": True} if voice else {}
+                reply = "tomorrow" if language == "en" else "jutro"
+                stage = "check_in" if language == "en" else "welcome"
+                input_mode = "transcribed" if voice else "typed"
+
+                original_guest = Client()
+                original_entry = turn(original_guest, language, reset=True, **entry_payload)
+                select(replacement)
+                replacement_guest = Client()
+                replacement_entry = turn(replacement_guest, language, reset=True, **entry_payload)
+                original_result = turn(
+                    original_guest, language, revision=original_entry["revision"], message=reply, **reply_payload,
+                )
+                select(original, action="rollback")
+                replacement_result = turn(
+                    replacement_guest, language, revision=replacement_entry["revision"], message=reply, **reply_payload,
+                )
+                rollback_guest = Client()
+                rollback_entry = turn(rollback_guest, language, reset=True, **entry_payload)
+                rollback_result = turn(
+                    rollback_guest, language, revision=rollback_entry["revision"], message=reply, **reply_payload,
+                )
+
+                for version, text, results in (
+                    (original, original_text, (original_result, rollback_result)),
+                    (replacement, replacement_text, (replacement_result,)),
+                ):
+                    preview = self.preview(version, stage, reply=reply, reply_input_mode=input_mode)
+                    self.assertEqual(preview["stage"], "check_out")
+                    self.assertEqual(preview["voice"][0]["text"] if voice else preview["chat"], text)
+                    for result in results:
+                        self.assertEqual(result["stage"], preview["stage"])
+                        self.assertEqual(result["booking_summary"]["check_in"], preview["arrival"])
+                        self.assertEqual(result["voice_parts"][0]["text"] if voice else result["reply"], text)
+                        saved = Conversation.objects.get(state__revision=result["revision"])
+                        self.assertEqual(saved.state["scenario_pin"]["version_id"], version.pk)
 
     def test_polish_welcome_language_switch_uses_builtin_english_arrival(self):
         version = self.make_version("pl", "voice")
@@ -674,6 +752,64 @@ class ScenarioSimulatorTests(TestCase):
         self.assertEqual((invalid["stage"], invalid["reply"]), ("confirm", preview["chat"]))
         self.assertEqual(invalid["booking_summary"], quote["booking_summary"])
         self.assertFalse(Booking.objects.exists())
+
+    def test_room_and_contact_retries_keep_bound_options_and_contact_readback(self):
+        version = self.make_version("en", "chat", {
+            "room": {"room_retry_chat_text": "Please select one: {options}.",
+                     "option_chat_text": "{room} for {total} PLN"},
+            "contact_confirm": {"confirm_email_chat_text": "Recheck {contact}.",
+                                "sms_review_retry_chat_text": "Confirm your number {contact}."},
+        })
+        room = self.preview(version, "room", reply="not listed")
+        self.assertEqual(room["decisions"], [("room", "retry", "room")])
+        self.assertIn("Demo Double for 240", room["chat"])
+        self.assertIn("Demo Family for 400", room["chat"])
+        email = self.preview(version, "confirm_email", reply="maybe")
+        sms = self.preview(version, "confirm_sms", reply="maybe")
+        self.assertEqual(email["chat"], "Recheck guest@example.com.")
+        self.assertIn("Confirm your number", sms["chat"])
+        self.assertEqual(sms["decisions"], [("contact_confirm", "retry", "contact_confirm")])
+        self.assertFalse(Booking.objects.exists())
+
+        review = review_scenario_selection(version.scenario_id, version.pk, actor=self.staff, action="publish")
+        publish_scenario_version(
+            version.scenario_id, version.pk, actor=self.staff, expected_version_id=review.expected_version_id,
+            expected_audit_id=review.expected_audit_id, expected_fingerprint=review.fingerprint,
+        )
+        for code, amount in (("Demo Double", 120), ("Demo Family", 200)):
+            offered = Room.objects.create(code=code, capacity=2)
+            Price.objects.create(room=offered, nightly_rate=amount)
+
+        def turn(**payload):
+            response = self.client.post(
+                reverse("reception-message"), {"language": "en", **payload}, content_type="application/json",
+            )
+            self.assertEqual(response.status_code, 200, response.content)
+            return response.json()
+
+        result = turn(reset=True)
+        for reply in ("tomorrow for two nights", "2", "not listed"):
+            result = turn(revision=result["revision"], message=reply)
+        self.assertEqual((result["stage"], result["reply"]), ("room", room["chat"]))
+        for reply in ("1", "yes", "sms", "+12025550142", "maybe"):
+            result = turn(revision=result["revision"], message=reply)
+        self.assertEqual((result["stage"], result["reply"]), ("contact_confirm", sms["chat"]))
+        self.assertEqual(result["contact_candidate"], "+12025550142")
+        self.assertFalse(Booking.objects.exists())
+
+    def test_contact_retry_limit_supersedes_spoken_readback_retry(self):
+        wording = {"text": "Please confirm {contact}.", "seconds": 0, "listen": False}
+        version = self.make_version("en", "voice", {
+            "contact_confirm": {"retry_limit": 2, "email_review_retry_voice_parts": [wording]},
+        }, (("contact_confirm", "retry_exhausted", "handover"),))
+        first = self.preview(version, "confirm_email", reply="maybe")
+        self.assertEqual(first["stage"], "contact_confirm")
+        self.assertIn(" at ", first["voice"][0]["text"])
+        self.assertNotIn("guest@example.com", first["voice"][0]["text"])
+        exhausted = self.preview(version, "confirm_email", reply="maybe", prior_retries=1)
+        self.assertEqual(exhausted["stage"], "handover")
+        self.assertTrue(exhausted["retry_handover"])
+        self.assertNotIn("guest@example.com", exhausted["chat"])
 
     def test_delivery_retry_uses_the_same_pinned_chat_prompt_in_preview_and_live_turn(self):
         version = self.make_version("en", "chat", {"delivery": {

@@ -15,7 +15,7 @@ from .scenario_answers import ROOM_ANSWER_LABEL
 from .scenario_materialization import materialize_scenario_defaults
 from .scenario_step_settings import (
     ARRIVAL_INPUT_CHOICES, ARRIVAL_INPUT_FIELD, NUMERIC_DATE_ORDER_LABELS, PARSER_CORRECTIONS_LABELS,
-    PARSER_FALLBACK_LABELS, VOICE_INTERRUPTION_LABELS, VOICE_TIMEOUT_LABELS, numeric_date_order_override,
+    PARSER_FALLBACK_LABELS, VOICE_INTERRUPTION_LABELS, VOICE_TIMEOUT_LABELS, date_error_text, numeric_date_order_override,
     parser_corrections_mode, parser_fallback_mode, retry_limit_value, silence_window_seconds, voice_interruption_mode,
     voice_timeout_mode,
 )
@@ -155,6 +155,8 @@ def _describe_step(position, configuration):
         parts.append(f"Expected arrival input: {mode}")
     if mode := numeric_date_order_override(configuration):
         parts.append(f"Numeric date order: {NUMERIC_DATE_ORDER_LABELS[mode]}")
+    if message := date_error_text(configuration):
+        parts.append(f"Calendar validation message: {message}")
     if mode := parser_fallback_mode(configuration):
         parts.append(f"Parser fallback: {PARSER_FALLBACK_LABELS[mode]}")
     if mode := parser_corrections_mode(configuration):

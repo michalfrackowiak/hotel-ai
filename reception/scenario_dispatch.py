@@ -75,8 +75,8 @@ def advance_counted_turn(state, text, parsed, resolve_transition, get_retry_limi
 
     result = advance_pinned_turn(state, text, parsed, resolve_transition=resolve, **options)
     if retried and result["stage"] == stage:
-        if prompt := PRIMARY_RETRY_PROMPTS.get(stage):
-            set_prompt(result, prompt, result.get("prompt_values"), tail=result.get("prompt_tail"))
+        if prompt := PRIMARY_RETRY_PROMPTS.get(result.get("prompt_key"), PRIMARY_RETRY_PROMPTS.get(stage)):
+            set_prompt(result, prompt, result.get("prompt_values"), tail=result.get("prompt_tail"), reply=result["reply"])
         if limit := get_retry_limit():
             previous_count = state.get(RETRY_COUNT, 0)
             if type(previous_count) is not int or not 0 <= previous_count <= limit:

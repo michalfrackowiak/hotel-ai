@@ -10,7 +10,14 @@ from .speech import MAX_TEXT_CHARACTERS
 ENGLISH_WEB_GREETING = "Hi, this is Neptun Resort Jastrzębia Góra."
 DELIVERY_RETRY_PROMPT = "delivery_retry"
 QUOTE_RETRY_PROMPT = "quote_retry"
-PRIMARY_RETRY_PROMPTS = {"delivery": DELIVERY_RETRY_PROMPT, "confirm": QUOTE_RETRY_PROMPT}
+ROOM_RETRY_PROMPT = "room_retry"
+EMAIL_REVIEW_RETRY_PROMPT = "email_review_retry"
+SMS_REVIEW_RETRY_PROMPT = "sms_review_retry"
+RETRY_PRIMARY_PROMPTS = {
+    DELIVERY_RETRY_PROMPT: "delivery", QUOTE_RETRY_PROMPT: "confirm", ROOM_RETRY_PROMPT: "rooms",
+    EMAIL_REVIEW_RETRY_PROMPT: "confirm_email", SMS_REVIEW_RETRY_PROMPT: "confirm_phone",
+}
+PRIMARY_RETRY_PROMPTS = {primary: retry for retry, primary in RETRY_PRIMARY_PROMPTS.items()}
 ARRIVAL_TIMEOUT_HANDOVER_PROMPT = "arrival_timeout_handover"
 ARRIVAL_UNRECOGNIZED_HANDOVER_PROMPT = "arrival_unrecognized_handover"
 ARRIVAL_HANDOVER_PROMPTS = (ARRIVAL_TIMEOUT_HANDOVER_PROMPT, ARRIVAL_UNRECOGNIZED_HANDOVER_PROMPT)
@@ -67,10 +74,8 @@ def default_chat_text(language, key):
         return RECEIPT_COPY[language][key.removeprefix("receipt_")]
     if key.startswith("phone_"):
         return PHONE_COPY[language][key.removeprefix("phone_")]
-    if key == DELIVERY_RETRY_PROMPT:
-        return COPY[language]["delivery"]
-    if key == QUOTE_RETRY_PROMPT:
-        return COPY[language]["confirm"]
+    if key in RETRY_PRIMARY_PROMPTS:
+        return COPY[language][RETRY_PRIMARY_PROMPTS[key]]
     if key in HANDOVER_OUTCOME_PROMPTS:
         return COPY[language]["handover"]
     if key == REQUESTED_HANDOVER_PROMPT:
@@ -171,7 +176,7 @@ def _values(state, overrides, *, voice):
     values = state.get("prompt_values", {})
     if voice and state.get("stage") == "contact_confirm":
         return {**values, "contact": speak_contact(state["contact_candidate"], state["language"])}
-    if state.get("prompt_key") != "rooms":
+    if state.get("prompt_key") not in ("rooms", ROOM_RETRY_PROMPT):
         return values
     return {**values, "options": room_options(state, voice=voice, overrides=overrides)}
 
