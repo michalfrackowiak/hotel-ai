@@ -5,7 +5,8 @@ from django.core.exceptions import ValidationError
 from .models import ParserConfiguration
 from .scenario import (
     ARRIVAL_HANDOVER_PROMPTS, DELIVERY_RETRY_PROMPT, HANDOVER_OUTCOME_PROMPTS, REQUESTED_HANDOVER_PROMPT,
-    QUOTE_RETRY_PROMPT, RETRY_LIMIT_HANDOVER_PROMPT,
+    EMAIL_REVIEW_RETRY_PROMPT, QUOTE_RETRY_PROMPT, RETRY_LIMIT_HANDOVER_PROMPT, RETRY_PRIMARY_PROMPTS, ROOM_RETRY_PROMPT,
+    SMS_REVIEW_RETRY_PROMPT,
 )
 from .scenario_answers import answer_label_fields, validate_answer_labels
 from .scenario_editor import validate_prompt
@@ -15,6 +16,8 @@ CHAT_FIELD = "chat_text"
 VOICE_FIELD = "voice_parts"
 ARRIVAL_INPUT_FIELD = "arrival_input"
 NUMERIC_DATE_ORDER_FIELD = "numeric_date_order"
+DATE_ERROR_TEXT_FIELD = "date_error_text"
+MAX_DATE_ERROR_TEXT = 200
 NUMERIC_DATE_ORDER_LABELS = dict(ParserConfiguration.DATE_ORDER_CHOICES)
 DATE_PARSER_STEPS = frozenset({"check_in", "check_out"})
 PARSER_FALLBACK_FIELD = "parser_fallback"
@@ -89,13 +92,13 @@ OUTCOME_PROMPTS = {
     "check_in": ("unavailable", "offer_changed", "stay_dates_required", *ARRIVAL_HANDOVER_PROMPTS),
     "check_out": ("check_out_retry",),
     "guests": ("stay_dates", "guests_retry"),
-    "room": ("option",),
+    "room": ("option", ROOM_RETRY_PROMPT),
     "delivery": (DELIVERY_RETRY_PROMPT,),
     "confirm": (QUOTE_RETRY_PROMPT,),
     "handover": (REQUESTED_HANDOVER_PROMPT,),
     "email": ("invalid_email",),
     "phone": ("invalid_phone",),
-    "contact_confirm": ("confirm_email", "confirm_phone"),
+    "contact_confirm": ("confirm_email", "confirm_phone", EMAIL_REVIEW_RETRY_PROMPT, SMS_REVIEW_RETRY_PROMPT),
     "delivery_pending": ("receipt_waiting",),
     "completed": (
         "receipt_pending", "receipt_unconfirmed", "receipt_sent_email", "receipt_sent_sms", "receipt_reference",
@@ -124,6 +127,7 @@ def prompt_fields(language, channel, step_key):
     )
     parser = (ARRIVAL_INPUT_FIELD,) if step_key == "check_in" and channel in CHANNEL_FIELDS else ()
     date_order = (NUMERIC_DATE_ORDER_FIELD,) if step_key in DATE_PARSER_STEPS and kinds else ()
+    date_error = (DATE_ERROR_TEXT_FIELD,) if step_key in DATE_PARSER_STEPS and kinds else ()
     fallback = (PARSER_FALLBACK_FIELD,) if step_key in STAY_PARSER_STEPS and kinds else ()
     corrections = (PARSER_CORRECTIONS_FIELD,) if step_key in PARSER_CORRECTIONS_STEPS and kinds else ()
     retry = (RETRY_LIMIT_FIELD,) if step_key in RETRY_LIMIT_STEPS and channel in CHANNEL_FIELDS else ()
@@ -138,7 +142,7 @@ def prompt_fields(language, channel, step_key):
     ) else ()
     return (
         *primary, *outcomes, *answer_label_fields(language, channel, step_key),
-        *parser, *date_order, *fallback, *corrections, *retry, *silence, *interruption, *timeout,
+        *parser, *date_order, *date_error, *fallback, *corrections, *retry, *silence, *interruption, *timeout,
     )
 
 
@@ -183,6 +187,8 @@ def validate_step_configuration(language, channel, key, configuration):
         raise ValidationError("Choose a supported parser corrections policy.")
     if NUMERIC_DATE_ORDER_FIELD in configuration and numeric_date_order_override(configuration) is None:
         raise ValidationError("Choose a supported numeric date order.")
+    if DATE_ERROR_TEXT_FIELD in configuration and date_error_text(configuration) is None:
+        raise ValidationError(f"Enter one line of calendar validation text up to {MAX_DATE_ERROR_TEXT} characters.")
     if ARRIVAL_INPUT_FIELD in configuration:
         mode = configuration[ARRIVAL_INPUT_FIELD]
         if not isinstance(mode, str) or mode not in dict(ARRIVAL_INPUT_CHOICES):
@@ -200,12 +206,18 @@ def validate_step_configuration(language, channel, key, configuration):
         if voice_field in configuration and voice_parts == []:
             raise ValidationError("Enter a voice segment or remove the override.")
         validation_prompt = {
-            DELIVERY_RETRY_PROMPT: "delivery",
-            QUOTE_RETRY_PROMPT: "confirm",
+            **RETRY_PRIMARY_PROMPTS,
             **dict.fromkeys((*HANDOVER_OUTCOME_PROMPTS, REQUESTED_HANDOVER_PROMPT), "handover"),
         }.get(prompt, prompt)
         if errors := validate_prompt(language, validation_prompt, chat_text, voice_parts):
             raise ValidationError([f"{prompt}: {error}" for error in errors.values()])
+
+
+def date_error_text(configuration):
+    value = configuration.get(DATE_ERROR_TEXT_FIELD) if isinstance(configuration, dict) else None
+    if isinstance(value, str) and value.strip() and value.isprintable() and len(value) <= MAX_DATE_ERROR_TEXT:
+        return value
+    return None
 
 
 def numeric_date_order_override(configuration):

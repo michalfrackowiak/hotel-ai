@@ -426,7 +426,7 @@
             }
             if (result.date_error) {
                 picker = result.date_picker || null;
-                status.textContent = labels[language].invalidDates;
+                status.textContent = result.date_error_text || labels[language].invalidDates;
                 focusDates = Boolean(picker);
                 return;
             }
