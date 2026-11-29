@@ -9,8 +9,9 @@ then the usual handover wording. The voice action that continues the booking
 in chat still keeps the guest at arrival.
 
 The implementation passed 81 focused tests and independent review approved
-the final diff. Django system and migration drift checks passed. A Windows
-suite run reproduced the previously documented session-expiry test failure.
+the final diff. Django system and migration drift checks passed. The Windows
+suite passed 382 of 383 tests. The same intermittent session-expiry failure
+also reproduced on an untouched checkout of base commit `9108db0`.
 
 The next 0.6 action is to review wording for the separate unrecognized-arrival
 handover route against the approved graph.
