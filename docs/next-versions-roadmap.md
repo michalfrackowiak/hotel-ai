@@ -100,6 +100,7 @@ The current admin edits prompt text and voice segments; conversation transitions
 - [x] Extend opt-in prompt skipping to the Polish welcome, room selection, delivery choice, and email and phone entry. Keep quote and contact confirmation playback outside this setting.
 - [x] Configure whether final browser voice silence at arrival continues the booking in chat.
 - [x] Configure whether final browser voice silence at the Polish welcome keeps the welcome open in chat, and preview the result in the simulator.
+- [x] Extend the option to continue in chat after final browser voice silence to departure, guest count, room selection, quote decisions, delivery choice, email, phone and contact confirmation. Preview both timeout actions in the simulator.
 - [x] Configure optional model parser fallback for browser arrival, departure, and guest-count replies.
 - [x] Configure whether reviewed parser corrections apply to browser arrival, departure, and guest-count replies, including when the Polish welcome uses the arrival parser.
 - [x] Extend the reviewed correction policy to browser room selection, email and phone entry.

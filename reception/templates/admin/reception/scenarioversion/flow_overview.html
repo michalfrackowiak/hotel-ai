@@ -88,8 +88,8 @@
           <dt>Fictional receipt status</dt><dd>{{ simulation.receipt_scenario }}</dd>
           <dt>Fictional reference</dt><dd>{{ simulation.fictional_reference }}</dd>
         {% elif simulation.timeout %}
-          {% if simulation.continue_in_chat %}<dt>Voice timeout action</dt><dd>Continue in chat</dd>{% endif %}
-          {% if simulation.voice_stopped %}<dt>Voice timeout action</dt><dd>End voice at this step</dd>{% endif %}
+          {% if simulation.continue_in_chat %}<dt>Voice timeout action</dt><dd>Continue in chat</dd>
+          {% elif simulation.voice_stopped %}<dt>Voice timeout action</dt><dd>End voice at this step</dd>{% endif %}
           {% if simulation.voice_silence_seconds %}<dt>Configured silence window</dt><dd>{{ simulation.voice_silence_seconds }} s</dd>{% endif %}
         {% elif simulation.input_stage == "guests" %}
           <dt>Extracted guest count</dt><dd>{{ simulation.guests|default_if_none:"—" }}</dd>
@@ -147,6 +147,7 @@
       <p>{{ simulation.chat }}</p>
       {% if simulation.continue_in_chat or simulation.voice_stopped %}
         <p>The browser ends the voice session and keeps the current step open in chat. This action sends no server timeout request.</p>
+        {% if simulation.continue_in_chat %}<p>The browser prompts the guest to type their reply in chat.</p>{% endif %}
       {% else %}
         <h4>Spoken reply</h4>
         <p>Segment durations come from the script. Playback and microphone timing are outside this preview.</p>

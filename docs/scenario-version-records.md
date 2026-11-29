@@ -64,9 +64,9 @@ The Polish bilingual welcome has the same field. Leave it blank to use the inher
 
 At the Polish welcome, arrival, departure, guest count, room selection, delivery choice, email or phone entry step, set **Voice interruption** to **Allow guests to skip the spoken prompt**. During browser voice playback the guest can choose **Skip prompt and speak** to read the current reply in chat and start speaking immediately. With a segmented reply, the button skips the remaining segments and uses the final listening window or the step default. The booking stays on the current step until the guest responds or the existing silence behavior applies. Leave the setting blank to inherit, or select **Play the prompt as usual** to turn off the button even when the shared template enables it. The setting applies to the pinned scenario during browser voice.
 
-## Browser voice timeout at welcome and arrival
+## Browser voice timeout actions
 
-Set **Voice timeout action** to **End voice and continue in chat** on the Polish welcome or arrival step. The last unanswered listening window stops browser voice and restores the full reply in chat. Earlier listening windows still advance to the next spoken segment. After voice ends this way, the chat waits on the same reply until the guest acts. The setting applies while the page is open and follows the booking's pinned version. Leave it blank to inherit, or select **Follow the usual timeout route** to override an inherited chat continuation.
+Set **Voice timeout action** to **End voice and continue in chat** on the Polish welcome, arrival, departure, guest count, room selection, quote decision, delivery choice, email, phone or contact confirmation step. The last unanswered listening window stops browser voice, restores the full reply and guides the guest to type in chat at the same step. Earlier listening windows still advance to the next spoken segment. The setting follows the booking's pinned version, including when the guest uses the microphone on the combined reception page. Leave it blank to inherit, or select **Use the usual timeout behavior** to restore the built-in action. At later listening steps, that action ends voice and offers restarting voice or using chat. The flow overview previews the action from the selected scenario.
 
 ## Review publication or rollback
 

@@ -284,8 +284,10 @@ def simulate_booking_reply(
     if final_voice_timeout:
         # Later listening windows end locally, without submitting a booking turn.
         preview = _render_result(language, channel, configurations, state, decisions)
+        continue_in_chat = voice_timeout_mode(configuration) == CONTINUE_IN_CHAT
         preview.update(
-            timeout=True, voice_stopped=True, voice_silence_seconds=silence_window_seconds(configuration),
+            timeout=True, voice_stopped=True, continue_in_chat=continue_in_chat,
+            voice_silence_seconds=silence_window_seconds(configuration),
             context_arrival=check_in.isoformat() if check_in else None,
             context_departure=check_out.isoformat() if check_out else None,
             voice=[], voice_fallback="",

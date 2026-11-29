@@ -9,7 +9,8 @@ from django.utils import timezone
 from bookings.models import Booking, BookingConfirmation, Price, Room
 
 from . import scenario_simulator
-from .models import ParserSample, Scenario, ScenarioStep, ScenarioTransition, ScenarioVersion, StaffHandover
+from .models import Conversation, ParserSample, Scenario, ScenarioStep, ScenarioTransition, ScenarioVersion, StaffHandover
+from .scenario_dispatch import RETRY_COUNT
 from .scenario_publication import publish_scenario_version, review_scenario_selection
 from .scenario_validation import APPROVED_STEPS, APPROVED_TRANSITIONS
 
@@ -88,7 +89,10 @@ class ScenarioSimulatorTests(TestCase):
         }
         for language, channel in (("en", "chat"), ("pl", "voice")):
             version = self.make_version(
-                language, channel, {"contact_confirm": {"voice_silence_seconds": 7}},
+                language, channel, {
+                    "contact_confirm": {"voice_silence_seconds": 7, "voice_timeout": "continue_in_chat"},
+                    "check_out": {"voice_timeout": "default"},
+                },
             )
             for fixture, stage in stages.items():
                 with self.subTest(language=language, channel=channel, stage=fixture):
@@ -96,6 +100,7 @@ class ScenarioSimulatorTests(TestCase):
                     self.assertEqual((preview["language"], preview["stage"]), (language, stage))
                     self.assertEqual(preview["voice_silence_seconds"], 7 if stage == "contact_confirm" else None)
                     self.assertTrue(preview["voice_stopped"])
+                    self.assertEqual(preview["continue_in_chat"], stage == "contact_confirm")
                     self.assertTrue(preview["chat"])
                     self.assertEqual((preview["voice"], preview["voice_fallback"], preview["decisions"]), ([], "", []))
                     if fixture == "confirm_email":
@@ -105,6 +110,55 @@ class ScenarioSimulatorTests(TestCase):
         self.assertFalse(Booking.objects.exists())
         self.assertFalse(BookingConfirmation.objects.exists())
         self.assertFalse(StaffHandover.objects.exists())
+
+    def test_later_voice_timeout_payload_and_no_op_for_voice_and_chat_pins(self):
+        for language, channel, yes in (("en", "chat", "yes"), ("pl", "voice", "tak")):
+            with self.subTest(language=language, channel=channel):
+                shared = self.make_version(language, "shared", {"delivery": {
+                    "voice_timeout": "continue_in_chat", "retry_limit": 2,
+                }}, (("delivery", "retry_exhausted", "handover"),))
+                ScenarioVersion.objects.filter(pk=shared.pk).update(published_at=timezone.now())
+                version = self.make_version(language, channel, base_version=shared)
+                self.assertTrue(self.preview(version, "delivery_voice_timeout")["continue_in_chat"])
+                review = review_scenario_selection(version.scenario_id, version.pk, actor=self.staff, action="publish")
+                self.assertIn("Voice timeout action: End voice and continue in chat", "\n".join(review.diff))
+                publish_scenario_version(
+                    version.scenario_id, version.pk, actor=self.staff, expected_version_id=review.expected_version_id,
+                    expected_audit_id=review.expected_audit_id, expected_fingerprint=review.fingerprint,
+                )
+                room, _ = Room.objects.get_or_create(code="DEMO-ROOM", defaults={"capacity": 2})
+                Price.objects.get_or_create(room=room, defaults={"nightly_rate": 120})
+                guest = Client()
+
+                def post(expected_status=200, **payload):
+                    response = guest.post(
+                        reverse("reception-message"), {"language": language, **payload}, content_type="application/json",
+                    )
+                    self.assertEqual(response.status_code, expected_status, response.content)
+                    return response.json()
+
+                result = post(reset=True, **({"voice": True} if channel == "voice" else {}))
+                result = post(revision=result["revision"], dates={"check_in": "2030-01-05", "check_out": "2030-01-08"})
+                for answer in ("2", "1"):
+                    result = post(revision=result["revision"], message=answer, voice=True, transcript=True)
+                self.assertEqual(result["stage"], "confirm")
+                self.assertNotIn("voice_timeout_continue_in_chat", result)
+                result = post(revision=result["revision"], message=yes, voice=True, transcript=True)
+                result = post(revision=result["revision"], message="postcard", voice=True, transcript=True)
+                self.assertEqual(result["stage"], "delivery")
+                self.assertIs(result["voice_timeout_continue_in_chat"], True)
+                saved = Conversation.objects.get(state__revision=result["revision"])
+                self.assertEqual(saved.state[RETRY_COUNT], 1)
+                self.assertEqual(saved.state["scenario_pin"]["version_id"], version.pk)
+
+                stale = post(409, revision=result["revision"], timeout=True, voice=True)
+                self.assertEqual((stale["stage"], stale["revision"]), ("delivery", result["revision"]))
+                self.assertEqual(Conversation.objects.get(pk=saved.pk).state, saved.state)
+                resumed = post(revision=result["revision"], message="email")
+                self.assertEqual(resumed["stage"], "email")
+                self.assertFalse(Booking.objects.exists())
+                self.assertFalse(BookingConfirmation.objects.exists())
+                self.assertFalse(StaffHandover.objects.exists())
 
     def test_bilingual_arrival_preview_extracts_a_stay_from_noisy_input(self):
         today = date(2030, 1, 15)
