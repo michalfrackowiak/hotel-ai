@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from django.core.exceptions import ValidationError
 
-from .scenario import ARRIVAL_TIMEOUT_HANDOVER_PROMPT, DELIVERY_RETRY_PROMPT, _specs
+from .scenario import ARRIVAL_HANDOVER_PROMPTS, DELIVERY_RETRY_PROMPT, _specs
 from .scenario_pinning import pinned_scenario_version_id, published_pinned_steps, web_scenario_channel
 from .scenario_step_settings import (
     CHAT_FIELD, OUTCOME_PROMPTS, STEP_PROMPTS, VOICE_FIELD, prompt_bindings, validate_step_configuration,
@@ -46,7 +46,7 @@ def browser_prompt_bindings(state, channel):
     specs = set(_specs(state))
     if (language, "rooms") in specs:
         specs.add((language, "option"))
-    if (language, ARRIVAL_TIMEOUT_HANDOVER_PROMPT) in specs:
+    if any((language, prompt) in specs for prompt in ARRIVAL_HANDOVER_PROMPTS):
         specs.add((language, "handover"))
     bindings = {}
     for step in STEP_PROMPTS.keys() | OUTCOME_PROMPTS.keys():
@@ -75,11 +75,13 @@ def browser_prompt_overrides(language, channel, bindings, steps):
                 voice_parts = voice_parts or configuration.get(VOICE_FIELD, ())
             if chat_text or voice_parts:
                 overrides[language, prompt] = _PinnedPrompt(chat_text, tuple(voice_parts))
-    timeout_key = (language, ARRIVAL_TIMEOUT_HANDOVER_PROMPT)
     fallback = overrides.get((language, "handover"))
-    if fallback and ARRIVAL_TIMEOUT_HANDOVER_PROMPT in bindings.get("check_in", {}):
-        timeout = overrides.get(timeout_key, _PinnedPrompt())
-        overrides[timeout_key] = _PinnedPrompt(
-            timeout.chat_text or fallback.chat_text, timeout.voice_parts or fallback.voice_parts,
-        )
+    if fallback:
+        for prompt in ARRIVAL_HANDOVER_PROMPTS:
+            if prompt in bindings.get("check_in", {}):
+                key = (language, prompt)
+                outcome = overrides.get(key, _PinnedPrompt())
+                overrides[key] = _PinnedPrompt(
+                    outcome.chat_text or fallback.chat_text, outcome.voice_parts or fallback.voice_parts,
+                )
     return overrides

@@ -3,7 +3,7 @@
 from django.core.exceptions import ValidationError
 
 from .models import ParserConfiguration
-from .scenario import ARRIVAL_TIMEOUT_HANDOVER_PROMPT, DELIVERY_RETRY_PROMPT
+from .scenario import ARRIVAL_HANDOVER_PROMPTS, DELIVERY_RETRY_PROMPT
 from .scenario_answers import answer_label_fields, validate_answer_labels
 from .scenario_editor import validate_prompt
 
@@ -83,7 +83,7 @@ STEP_PROMPTS = {
     "handover": "handover",
 }
 OUTCOME_PROMPTS = {
-    "check_in": ("unavailable", "offer_changed", "stay_dates_required", ARRIVAL_TIMEOUT_HANDOVER_PROMPT),
+    "check_in": ("unavailable", "offer_changed", "stay_dates_required", *ARRIVAL_HANDOVER_PROMPTS),
     "check_out": ("check_out_retry",),
     "guests": ("stay_dates", "guests_retry"),
     "room": ("option",),
@@ -188,7 +188,7 @@ def validate_step_configuration(language, channel, key, configuration):
         if voice_field in configuration and voice_parts == []:
             raise ValidationError("Enter a voice segment or remove the override.")
         validation_prompt = {
-            DELIVERY_RETRY_PROMPT: "delivery", ARRIVAL_TIMEOUT_HANDOVER_PROMPT: "handover",
+            DELIVERY_RETRY_PROMPT: "delivery", **dict.fromkeys(ARRIVAL_HANDOVER_PROMPTS, "handover"),
         }.get(prompt, prompt)
         if errors := validate_prompt(language, validation_prompt, chat_text, voice_parts):
             raise ValidationError([f"{prompt}: {error}" for error in errors.values()])

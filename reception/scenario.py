@@ -10,6 +10,8 @@ from .speech import MAX_TEXT_CHARACTERS
 ENGLISH_WEB_GREETING = "Hi, this is Neptun Resort Jastrzębia Góra."
 DELIVERY_RETRY_PROMPT = "delivery_retry"
 ARRIVAL_TIMEOUT_HANDOVER_PROMPT = "arrival_timeout_handover"
+ARRIVAL_UNRECOGNIZED_HANDOVER_PROMPT = "arrival_unrecognized_handover"
+ARRIVAL_HANDOVER_PROMPTS = (ARRIVAL_TIMEOUT_HANDOVER_PROMPT, ARRIVAL_UNRECOGNIZED_HANDOVER_PROMPT)
 WELCOME_KEYS = (("pl", "welcome"), ("en", "welcome_english_option"), ("pl", "welcome_polish_option"))
 WELCOME_INDEX = {pair: index for index, pair in enumerate(WELCOME_KEYS)}
 PHONE_COPY = {
@@ -57,7 +59,7 @@ def default_chat_text(language, key):
         return PHONE_COPY[language][key.removeprefix("phone_")]
     if key == DELIVERY_RETRY_PROMPT:
         return COPY[language]["delivery"]
-    if key == ARRIVAL_TIMEOUT_HANDOVER_PROMPT:
+    if key in ARRIVAL_HANDOVER_PROMPTS:
         return COPY[language]["handover"]
     return COPY[language][key]
 
