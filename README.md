@@ -4,7 +4,7 @@ Hotel-ai is a bilingual hotel reception application for making room reservations
 
 ## Capabilities and architecture
 
-- Guests can book through chat or a dedicated voice experience, review their stay and price, and explicitly confirm before a reservation is created. The reception can hand a conversation to staff.
+- Guests can switch between dedicated chat and voice pages while keeping their booking draft. They can review and edit recognized replies, choose dates with the date picker, and check the quoted stay and price before confirming. Guests who request reception from the voice page continue in chat with staff.
 - Django manages room inventory, nightly prices, reservations, guest conversations, and staff workflows. Staff can edit and publish booking scenarios, review parser corrections, and manage handovers and confirmation delivery.
 - Optional integrations include hosted OpenAI-compatible models or Ollama, Piper speech generation and Vosk recognition, Google Calendar synchronization, email or SMS confirmations, inbound phone booking, and Google guest sign-in. Each integration requires its own configuration; see the linked setup guides below.
 - The core application is a Django service with SQLite persistence. Docker Compose provides the local web service and separate overlays for optional services. The `reception`, `bookings`, `guest_accounts`, `telephony`, and `model_providers` Django apps cover guest and staff workflows; `speech_controller` contains the separate speech-routing and operations controller.
@@ -32,6 +32,8 @@ Open [Django admin](http://127.0.0.1:8080/admin/) to manage the room inventory a
 
 The admin homepage links to workflows available to your staff account. Use **Room inventory** to pause new reservations for a room, **Reservations** to filter arrivals and departures by the hotel’s local date, and **Date parser settings → Preview dates** to try a fictional Polish or English reply using saved settings. The private admin also contains tools for staff handover, scenario authoring and publication, parser review, and optional speech operations; access depends on the staff account's permissions.
 
+Staff with scenario access can preview fictional bookings in the simulator using typed or transcribed replies. Scenario drafts can customize chat prompts, spoken segments, and wording for supported outcomes such as retry limits and guest-requested handover. Staff with publication access can review and publish a draft or roll back to a previously published version. Active browser bookings keep their pinned version. See the [scenario version guide](docs/scenario-version-records.md).
+
 See the [booking API reference](docs/booking-api.md) for availability and confirmation requests. Compose runs the Django development server on `127.0.0.1`, with `DJANGO_DEBUG=1` by default to serve the admin assets. Set `HOTEL_PORT` in `.env` if port 8080 is in use.
 
 ```sh
@@ -47,7 +49,7 @@ The GitHub Actions checks also exercise isolated speech-controller and recovery 
 Use Git, authenticated GitHub CLI, Docker with Compose, and Node.js 20 or newer for browser automation. Python 3.13 is useful for host-side checks. Clone the private repository with `gh repo clone michalfrackowiak/hotel-ai`.
 
 - [`AGENTS.md`](AGENTS.md) describes the branch, review, and merge workflow.
-- [`docs/roadmap.md`](docs/roadmap.md) tracks milestone acceptance and completion. [`docs/handoff.md`](docs/handoff.md) records the latest verified state and next action across sessions.
+- The [milestone roadmap](docs/roadmap.md) tracks acceptance and completion, the [next-versions roadmap](docs/next-versions-roadmap.md) describes planned releases, and the [handoff](docs/handoff.md) records the latest verified state and next action.
 - [`.agents/skills/`](.agents/skills/) contains the installed project skills. Start a new Codex session if they do not appear in the skill selector.
 - [`.codex/config.toml`](.codex/config.toml) configures Playwright MCP for isolated browser checks and OpenAI Docs MCP for provider and Codex references. In a trusted Codex project, use `codex mcp list` to inspect the configured servers. Node downloads the pinned Playwright MCP package when needed. Its first browser launch may also need a browser download.
 - [`docs/tooling-research.md`](docs/tooling-research.md) records the evaluated tooling and the rationale for using a repository handoff as shared memory.
