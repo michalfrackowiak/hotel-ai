@@ -634,6 +634,47 @@ class ScenarioSimulatorTests(TestCase):
         self.assertEqual(post(start=True, resume=True)["reply"], message)
         self.assertFalse(StaffHandover.objects.get().messages.exists())
 
+    @patch("django.utils.timezone.localdate", return_value=date(2030, 1, 1))
+    def test_quote_retry_preserves_quote_values_and_falls_back_to_the_primary_prompt(self, _today):
+        primary = "Review {room} from {check_in} to {check_out} for {guests}."
+        retry = "Confirm or decline {room} from {check_in} to {check_out} for {guests}."
+        version = self.make_version("en", "chat", {"confirm": {"chat_text": primary}})
+        before = self.preview(version, "confirm", reply="maybe")
+        self.assertIn("Review Demo Double", before["chat"])
+        step = version.steps.get(key="confirm")
+        step.configuration["quote_retry_chat_text"] = retry
+        step.save(update_fields=["configuration"])
+        preview = self.preview(version, "confirm", reply="maybe")
+        self.assertEqual(preview["decisions"], [("confirm", "retry", "confirm")])
+        self.assertEqual(preview["chat"], before["chat"].replace("Review", "Confirm or decline"))
+        self.assertEqual(self.preview(version, "confirm", reply="yes")["stage"], "delivery")
+        self.assertEqual(self.preview(version, "confirm", reply="no")["stage"], "cancelled")
+
+        review = review_scenario_selection(version.scenario_id, version.pk, actor=self.staff, action="publish")
+        self.assertIn("Confirm or decline", "\n".join(review.diff))
+        publish_scenario_version(
+            version.scenario_id, version.pk, actor=self.staff, expected_version_id=review.expected_version_id,
+            expected_audit_id=review.expected_audit_id, expected_fingerprint=review.fingerprint,
+        )
+        room = Room.objects.create(code="Demo Double", capacity=2)
+        Price.objects.create(room=room, nightly_rate=120)
+
+        def turn(**payload):
+            response = self.client.post(
+                reverse("reception-message"), {"language": "en", **payload}, content_type="application/json",
+            )
+            self.assertEqual(response.status_code, 200, response.content)
+            return response.json()
+
+        quote = turn(reset=True)
+        for reply in ("tomorrow for two nights", "2", "1"):
+            quote = turn(revision=quote["revision"], message=reply)
+        self.assertEqual((quote["stage"], quote["reply"]), ("confirm", before["chat"]))
+        invalid = turn(revision=quote["revision"], message="maybe")
+        self.assertEqual((invalid["stage"], invalid["reply"]), ("confirm", preview["chat"]))
+        self.assertEqual(invalid["booking_summary"], quote["booking_summary"])
+        self.assertFalse(Booking.objects.exists())
+
     def test_delivery_retry_uses_the_same_pinned_chat_prompt_in_preview_and_live_turn(self):
         version = self.make_version("en", "chat", {"delivery": {
             "chat_text": "How should we send the confirmation?",

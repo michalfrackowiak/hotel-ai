@@ -20,6 +20,8 @@ The structural preview accepts incomplete drafts. The stricter outcome check req
 
 On a saved delivery choice step, edit the retry chat wording or voice segments to guide guests who enter an unrecognized delivery method. When a retry override is blank, it inherits shared wording if available and otherwise repeats the usual delivery choice prompt for that channel. In the flow overview, select the delivery step and enter an unrecognized reply to preview the retry.
 
+On a saved quote decision step, edit the retry chat wording or voice segments for replies that neither approve nor decline the quote. Use the quote placeholders listed in the form. Blank retry fields inherit shared wording when available and otherwise repeat the usual quote prompt for that channel. In the flow overview, select **Quote decision** and enter an unrecognized reply to preview the retry.
+
 ## Chat suggestion labels
 
 On a saved chat step or shared template, staff can edit the labels displayed for arrival, departure, guest-count and room suggestions, language choice, quote and contact decisions, and delivery actions. Leave a label blank to inherit the shared value or use the built-in label. The room label includes the `{room}` placeholder so guests can identify each available room.

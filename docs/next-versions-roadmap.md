@@ -106,6 +106,7 @@ The current admin edits prompt text and voice segments; conversation transitions
 - [x] Extend the reviewed correction policy to browser room selection, email and phone entry.
 - [x] Add automated regression coverage for pinned room and contact correction policies and admin previews of language switching, voice timeouts, bilingual date parsing, fictional parser outcomes and retry handover.
 - [x] Edit the chat wording and spoken segments for unrecognized delivery choices and preview the retry in the simulator.
+- [x] Edit the chat wording and spoken segments for unrecognized quote decisions and preview the retry with the current quote in the simulator.
 - [x] Configure numeric date order for browser arrival and departure steps and use the same setting in the simulator.
 - [x] Configure chat wording and spoken segments for arrival timeout handover and preview the wording on the approved route.
 - [x] Configure and preview separate chat wording and spoken segments for unrecognized arrival replies routed to reception.
