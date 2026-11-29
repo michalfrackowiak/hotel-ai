@@ -129,6 +129,7 @@ def confirm_booking(
     phone: str = "",
     delivery_method: str = "",
     language: str = "en",
+    guest_account_id: int | None = None,
 ) -> tuple[Booking, bool]:
     _validate_stay(check_in, check_out, guests)
     if type(room_id) is not int or not 1 <= room_id <= 2**63 - 1:
@@ -159,7 +160,7 @@ def confirm_booking(
                 existing.client.name, booked_email, booked_phone, existing.nightly_rate,
                 (confirmation.method, confirmation.language) if confirmation else None,
             )
-            if requested_stay != booked_stay:
+            if requested_stay != booked_stay or existing.guest_account_id != guest_account_id:
                 raise BookingError("idempotency_conflict", "This idempotency key belongs to a different booking.", 409)
             return existing, False
 
@@ -174,6 +175,7 @@ def confirm_booking(
         booking = Booking.objects.create(
             room=room,
             client=client,
+            guest_account_id=guest_account_id,
             check_in=check_in,
             check_out=check_out,
             guests=guests,

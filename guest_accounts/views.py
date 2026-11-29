@@ -88,11 +88,23 @@ def _credential(request):
     return None
 
 
-def guest_signed_in(session):
+def _guest_account_id(session):
     account_id = session.get(GUEST_SESSION_KEY)
-    return type(account_id) is int and GuestAccount.objects.filter(
+    if type(account_id) is int and GuestAccount.objects.filter(
         Exists(_live_session(session.session_key)), pk=account_id,
-    ).exists()
+    ).exists():
+        return account_id
+    return None
+
+
+def guest_signed_in(session):
+    return _guest_account_id(session) is not None
+
+
+def signed_in_guest_account_id(request):
+    if google_client_id(request) and not request.user.is_authenticated:
+        return _guest_account_id(request.session)
+    return None
 
 
 @never_cache

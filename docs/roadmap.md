@@ -77,6 +77,8 @@ See the [phased roadmap for versions 0.4–1.0](next-versions-roadmap.md) for pr
 
 - [x] 0.8 Google guest pilot routing: provide optional, rate-limited guest account routes for the approved HTTPS hostname. See [pilot configuration](google-guest-signin-readiness.md#pilot-proxy-configuration).
 
+- [x] 0.8 verified ownership for new browser conversational bookings.
+
 - [ ] 0.8 Google guest pilot: verify real bilingual sign-in and anonymous booking on the approved hostname with the hotel Google web client.
 
 ## Alpha

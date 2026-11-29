@@ -10,11 +10,14 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.sessions.models import Session
 from django.core.cache import cache
+from django.db.models.deletion import ProtectedError
 from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from google.auth import crypt, jwt
 
+from bookings.models import Booking, BookingConfirmation, Price, Room
+from bookings.services import BookingError, confirm_booking
 from reception.models import Conversation, StaffHandover
 from reception.session_continuity import CONVERSATION_SESSION_KEY
 
@@ -66,6 +69,94 @@ class GoogleGuestSignInTests(TestCase):
         clone = Client()
         clone.cookies[settings.SESSION_COOKIE_NAME] = (client or self.client).session.session_key
         return clone
+
+    def prepare_booking(self, client=None, *, days=1):
+        room, _ = Room.objects.get_or_create(code="FIXTURE-ROOM", defaults={"capacity": 2})
+        Price.objects.get_or_create(room=room, defaults={"nightly_rate": 120})
+        first_day = timezone.localdate() + timedelta(days=days)
+        last_day = first_day + timedelta(days=2)
+        turn = self.message(client, reset=True).json()
+        turn = self.message(client, revision=turn["revision"], dates={
+            "check_in": first_day.isoformat(), "check_out": last_day.isoformat(),
+        }).json()
+        for answer in ("2", "1", "yes", "email", "guest@example.com"):
+            turn = self.message(client, revision=turn["revision"], message=answer).json()
+        self.assertEqual(turn["stage"], "contact_confirm")
+        return turn
+
+    def test_browser_claims_only_new_explicitly_confirmed_stay_for_signed_in_guest(self):
+        anonymous = self.prepare_booking()
+        self.message(revision=anonymous["revision"], message="yes")
+        historical = Booking.objects.get()
+        self.assertIsNone(historical.guest_account_id)
+        draft = self.prepare_booking(days=4)
+        self.assertTrue(self.login_guest().json()["draft_preserved"])
+        current = self.message(start=True, resume=True).json()
+        self.assertEqual(current["revision"], draft["revision"])
+        account = GuestAccount.objects.get(google_subject=SUBJECT)
+        self.assertEqual(Booking.objects.count(), 1)
+
+        payload = {"revision": draft["revision"], "message": "yes"}
+        result = self.message(**payload).json()
+        booking = Booking.objects.get(reference=result["reference"])
+        self.assertEqual(booking.guest_account_id, account.pk)
+        self.assertEqual(booking.confirmation.destination, "guest@example.com")
+        self.assertTrue(self.message(**payload).json()["stale"])
+        self.assertEqual(Booking.objects.count(), 2)
+        historical.refresh_from_db()
+        self.assertIsNone(historical.guest_account_id)
+        with self.assertRaises(ProtectedError):
+            account.delete()
+
+        replay = {
+            "room_id": booking.room_id, "check_in": booking.check_in, "check_out": booking.check_out,
+            "guests": booking.guests, "name": "", "email": "guest@example.com", "delivery_method": "email",
+            "nightly_rate": booking.nightly_rate, "idempotency_key": booking.idempotency_key,
+        }
+        self.assertEqual(confirm_booking(**replay, guest_account_id=account.pk), (booking, False))
+        other = GuestAccount.objects.create(google_subject="fictional-other-subject")
+        for owner in (None, other.pk):
+            with self.subTest(owner=owner), self.assertRaises(BookingError) as error:
+                confirm_booking(**replay, guest_account_id=owner)
+            self.assertEqual(error.exception.code, "idempotency_conflict")
+        self.assertEqual(BookingConfirmation.objects.count(), 2)
+
+    def test_stale_rotated_or_logged_out_session_cannot_confirm_a_booking(self):
+        self.login_guest()
+        pending = self.prepare_booking()
+        previous = self.clone_cookie()
+        self.login_guest(subject="second-fictional-subject")
+        confirm = {"revision": pending["revision"], "message": "yes"}
+        self.assertEqual(self.message(previous, **confirm).status_code, 404)
+        self.assertTrue(self.message(**confirm).status_code in (404, 409))
+
+        pending = self.prepare_booking()
+        previous = self.clone_cookie()
+        self.assertEqual(self.client.post(reverse("guest-sign-out")).status_code, 200)
+        self.assertEqual(self.message(previous, revision=pending["revision"], message="yes").status_code, 404)
+        self.assertFalse(Booking.objects.exists())
+
+    def test_guest_link_respects_feature_host_and_staff_gates_at_confirmation(self):
+        self.login_guest()
+        account_id = GuestAccount.objects.get().pk
+        staff = get_user_model().objects.create_user(username="fixture-staff", is_staff=True)
+        staff_client = Client()
+        staff_client.force_login(staff)
+        staff_session = staff_client.session
+        staff_session[GUEST_SESSION_KEY] = account_id
+        staff_session.save()
+        for index, (client, overrides, request_host) in enumerate((
+            (self.client, {"HOTEL_GOOGLE_GUEST_SIGNIN_ENABLED": False}, "testserver"),
+            (self.client, {"ALLOWED_HOSTS": ["testserver", "legacy.example.test"]}, "legacy.example.test"),
+            (staff_client, {}, "testserver"),
+        )):
+            with self.subTest(case=index), self.settings(**overrides):
+                draft = self.prepare_booking(client, days=1 + index * 3)
+                response = client.post(reverse("reception-message"), {
+                    "language": "en", "revision": draft["revision"], "message": "yes",
+                }, content_type="application/json", HTTP_HOST=request_host)
+                self.assertEqual(response.status_code, 200, response.content)
+                self.assertIsNone(Booking.objects.get(reference=response.json()["reference"]).guest_account_id)
 
     def test_disabled_and_malformed_configuration_leave_anonymous_booking_available(self):
         for enabled, client_id in ((False, CLIENT_ID), (True, ""), (True, "https://not-a-google-client.test")):

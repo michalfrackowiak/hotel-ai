@@ -14,7 +14,8 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_POST, require_safe
 
-from guest_accounts.views import google_client_id, guest_signed_in
+from bookings.services import confirm_booking
+from guest_accounts.views import google_client_id, guest_signed_in, signed_in_guest_account_id
 from model_providers.extraction import extract_stay_value
 
 from .booking_draft import DATE_STAGES, date_picker, edit_actions, parse_selection, rewind, selected_dates, summary
@@ -457,9 +458,12 @@ def message(request):
                 parsed is not None and state["stage"] in ("welcome", "check_in")
                 and _requires_arrival_range(_pinned_step_configuration(state, "check_in"))
             )
+            def write_booking(**details):
+                return confirm_booking(guest_account_id=signed_in_guest_account_id(request), **details)
+
             state = advance_web_turn(
                 state, text or "", parsed, voice=voice, input_parsed=input_parsed,
-                timeout=timeout, require_arrival_range=require_arrival_range,
+                timeout=timeout, require_arrival_range=require_arrival_range, booking_writer=write_booking,
             )
             if was_welcome and state["stage"] == "check_in" and state["language"] == "pl" and not voice:
                 state["voice_welcome"] = True
