@@ -3,7 +3,10 @@
 from django.core.exceptions import ValidationError
 
 from .models import ParserConfiguration
-from .scenario import ARRIVAL_HANDOVER_PROMPTS, DELIVERY_RETRY_PROMPT, HANDOVER_OUTCOME_PROMPTS, RETRY_LIMIT_HANDOVER_PROMPT
+from .scenario import (
+    ARRIVAL_HANDOVER_PROMPTS, DELIVERY_RETRY_PROMPT, HANDOVER_OUTCOME_PROMPTS, REQUESTED_HANDOVER_PROMPT,
+    RETRY_LIMIT_HANDOVER_PROMPT,
+)
 from .scenario_answers import answer_label_fields, validate_answer_labels
 from .scenario_editor import validate_prompt
 
@@ -88,6 +91,7 @@ OUTCOME_PROMPTS = {
     "guests": ("stay_dates", "guests_retry"),
     "room": ("option",),
     "delivery": (DELIVERY_RETRY_PROMPT,),
+    "handover": (REQUESTED_HANDOVER_PROMPT,),
     "email": ("invalid_email",),
     "phone": ("invalid_phone",),
     "contact_confirm": ("confirm_email", "confirm_phone"),
@@ -113,7 +117,10 @@ def prompt_key(language, step_key):
 def prompt_fields(language, channel, step_key):
     kinds = CHANNEL_FIELDS.get(channel, ())
     primary = kinds if step_key in STEP_PROMPTS else ()
-    outcomes = (outcome_field(prompt, kind) for prompt in OUTCOME_PROMPTS.get(step_key, ()) for kind in kinds)
+    outcomes = (
+        field for prompt, fields in prompt_bindings(language, channel, step_key).items()
+        if prompt in OUTCOME_PROMPTS.get(step_key, ()) for field in fields.values()
+    )
     parser = (ARRIVAL_INPUT_FIELD,) if step_key == "check_in" and channel in CHANNEL_FIELDS else ()
     date_order = (NUMERIC_DATE_ORDER_FIELD,) if step_key in DATE_PARSER_STEPS and kinds else ()
     fallback = (PARSER_FALLBACK_FIELD,) if step_key in STAY_PARSER_STEPS and kinds else ()
@@ -137,7 +144,9 @@ def prompt_fields(language, channel, step_key):
 def prompt_bindings(language, channel, step_key):
     kinds = CHANNEL_FIELDS.get(channel, ())
     bindings = {
-        prompt: {kind: outcome_field(prompt, kind) for kind in kinds}
+        prompt: {kind: outcome_field(prompt, kind) for kind in (
+            (CHAT_FIELD,) if prompt == REQUESTED_HANDOVER_PROMPT and kinds else kinds
+        )}
         for prompt in OUTCOME_PROMPTS.get(step_key, ())
     }
     if primary := prompt_key(language, step_key):
@@ -190,7 +199,8 @@ def validate_step_configuration(language, channel, key, configuration):
         if voice_field in configuration and voice_parts == []:
             raise ValidationError("Enter a voice segment or remove the override.")
         validation_prompt = {
-            DELIVERY_RETRY_PROMPT: "delivery", **dict.fromkeys(HANDOVER_OUTCOME_PROMPTS, "handover"),
+            DELIVERY_RETRY_PROMPT: "delivery",
+            **dict.fromkeys((*HANDOVER_OUTCOME_PROMPTS, REQUESTED_HANDOVER_PROMPT), "handover"),
         }.get(prompt, prompt)
         if errors := validate_prompt(language, validation_prompt, chat_text, voice_parts):
             raise ValidationError([f"{prompt}: {error}" for error in errors.values()])

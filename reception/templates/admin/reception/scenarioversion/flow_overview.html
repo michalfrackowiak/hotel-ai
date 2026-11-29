@@ -87,6 +87,8 @@
         {% if simulation.receipt_scenario %}
           <dt>Fictional receipt status</dt><dd>{{ simulation.receipt_scenario }}</dd>
           <dt>Fictional reference</dt><dd>{{ simulation.fictional_reference }}</dd>
+        {% elif simulation.requested_handover %}
+          <dt>Action</dt><dd>Guest requests reception from the voice page</dd>
         {% elif simulation.timeout %}
           {% if simulation.continue_in_chat %}<dt>Voice timeout action</dt><dd>Continue in chat</dd>
           {% elif simulation.voice_stopped %}<dt>Voice timeout action</dt><dd>End voice at this step</dd>{% endif %}
@@ -145,7 +147,9 @@
       {% endif %}
       <h4>Chat reply</h4>
       <p>{{ simulation.chat }}</p>
-      {% if simulation.continue_in_chat or simulation.voice_stopped %}
+      {% if simulation.requested_handover %}
+        <p>The voice page stops playback and opens the chat composer. The preview creates no staff thread.</p>
+      {% elif simulation.continue_in_chat or simulation.voice_stopped %}
         <p>The browser ends the voice session and keeps the current step open in chat. This action sends no server timeout request.</p>
         {% if simulation.continue_in_chat %}<p>The browser prompts the guest to type their reply in chat.</p>{% endif %}
       {% else %}

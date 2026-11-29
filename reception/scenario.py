@@ -15,6 +15,11 @@ ARRIVAL_HANDOVER_PROMPTS = (ARRIVAL_TIMEOUT_HANDOVER_PROMPT, ARRIVAL_UNRECOGNIZE
 RETRY_LIMIT_HANDOVER_PROMPT = "retry_limit_handover"
 RETRY_HANDOVER_SOURCE = "scenario_retry_handover_source"
 HANDOVER_OUTCOME_PROMPTS = (*ARRIVAL_HANDOVER_PROMPTS, RETRY_LIMIT_HANDOVER_PROMPT)
+REQUESTED_HANDOVER_PROMPT = "requested_handover"
+REQUESTED_HANDOVER_COPY = {
+    "en": "You can leave a message for reception staff here.",
+    "pl": "Możesz tutaj zostawić wiadomość dla pracownika recepcji.",
+}
 WELCOME_KEYS = (("pl", "welcome"), ("en", "welcome_english_option"), ("pl", "welcome_polish_option"))
 WELCOME_INDEX = {pair: index for index, pair in enumerate(WELCOME_KEYS)}
 PHONE_COPY = {
@@ -64,6 +69,8 @@ def default_chat_text(language, key):
         return COPY[language]["delivery"]
     if key in HANDOVER_OUTCOME_PROMPTS:
         return COPY[language]["handover"]
+    if key == REQUESTED_HANDOVER_PROMPT:
+        return REQUESTED_HANDOVER_COPY[language]
     return COPY[language][key]
 
 
