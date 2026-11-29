@@ -293,7 +293,8 @@
     function displayReply(result) {
         contactValue.textContent = result.contact_candidate || "";
         canChangeDelivery = result.can_change_delivery === true;
-        const item = appendMessage(result.reply, "reception", result.reference);
+        const text = !dedicatedVoice && !voiceActive ? result.chat_arrival_opening || result.reply : result.reply;
+        const item = appendMessage(text, "reception", result.reference);
         displayedTurn = { revision: result.revision, result, item, spoken: new Map() };
         if (voiceActive) item.querySelector("p").textContent = "";
     }
@@ -547,7 +548,19 @@
             revision === voiceTimeoutChatRevision) return;
         if (stage === "welcome") idleTimer = setTimeout(replyTimeout, 2000);
         if (stage === "check_in" && !messageInput.value.trim()) {
-            idleTimer = setTimeout(replyTimeout, 10000);
+            const turn = displayedTurn;
+            idleTimer = setTimeout(() => {
+                if (turn !== displayedTurn || turn?.revision !== revision || calendar?.open || voiceActive ||
+                    document.hidden || !connected || pending || messageInput.value.trim()) return;
+                const reminder = turn?.result.chat_arrival_reminder;
+                if (!reminder || turn.reminded) {
+                    replyTimeout();
+                    return;
+                }
+                appendMessage(reminder, "reception");
+                turn.reminded = true;
+                trackSilence();
+            }, 10000);
         }
     }
 
@@ -575,7 +588,9 @@
                 displayedTurn.spoken.clear();
                 displayedTurn.item.querySelector("p").textContent = "";
             } else {
-                displayedTurn.item.querySelector("p").textContent = displayedTurn.result.reply;
+                const result = displayedTurn.result;
+                displayedTurn.item.querySelector("p").textContent = dedicatedVoice
+                    ? result.reply : result.chat_arrival_opening || result.reply;
             }
         }
         if (voiceActive && voiceWelcome && !pending) requestChat({ voice_start: true, revision });

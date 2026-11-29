@@ -1,5 +1,12 @@
 # Session handoff
 
+## Bilingual chat opening reminder
+
+The built-in English and Polish chat openings put the repeated dates prompt
+in a separate message after 10 seconds of silence. The guest gets another
+response window before the existing idle handover. The Polish language
+selection still precedes the arrival prompt.
+
 ## Google guest pilot setup in the README
 
 The README links to Google Auth Platform and describes the information needed

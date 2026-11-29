@@ -21,7 +21,7 @@ from model_providers.extraction import extract_stay_value
 from .booking_draft import DATE_STAGES, date_picker, edit_actions, parse_selection, rewind, selected_dates, summary
 from .contacts import parse_email
 from .conversation import COPY as BOOKING_COPY
-from .conversation import TERMINAL_STAGES, WELCOME_PARTS, new_conversation, selects_english
+from .conversation import ARRIVAL_CHAT_REMINDERS, TERMINAL_STAGES, WELCOME_PARTS, new_conversation, selects_english
 from .models import StaffHandover
 from .parser_review import review_booking_input
 from .parsing import parse_stay_input
@@ -140,6 +140,12 @@ def _result(state, *, stale=False, cursor=0, date_error=False):
         payload["voice_key"] = _voice_key(parts)
         if state["stage"] == "check_in" and any(part["listen"] for part in parts):
             payload["arrival_parts"] = parts
+            if not any(row.chat_text or row.voice_parts for row in overrides.values()):
+                reminder = ARRIVAL_CHAT_REMINDERS[state["language"]]
+                spoken = " ".join(part["text"] for part in parts)
+                if spoken.endswith(reminder):
+                    payload["chat_arrival_opening"] = spoken.removesuffix(reminder).rstrip()
+                    payload["chat_arrival_reminder"] = reminder
     elif payload["reply"] != state["reply"]:
         payload["voice_reply"] = state["reply"]
     step_configuration = _pinned_step_configuration(state, state["stage"])
