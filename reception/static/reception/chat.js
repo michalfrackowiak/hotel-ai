@@ -403,7 +403,8 @@
         clearTimeout(idleTimer);
         const previousFocus = document.activeElement;
         const focusBooking = calendar?.contains(previousFocus) || staySummary?.contains(previousFocus);
-        const focusComposer = focusBooking || previousFocus === receptionist || form.contains(previousFocus) ||
+        const focusComposer = focusBooking || previousFocus === receptionist || previousFocus === retryButton ||
+            previousFocus === changeDelivery || form.contains(previousFocus) ||
             quickReplies.some((group) => group.contains(previousFocus));
         let reply = null;
         let failure = null;
@@ -504,7 +505,13 @@
                 calendar.open = true;
                 (picker.arrival_min ? arrival : departure).focus();
             } else if (focusComposer && document.activeElement === document.body) {
-                (messageInput.disabled ? resetButton : messageInput).focus();
+                if (!retryButton.hidden) {
+                    retryButton.focus();
+                } else if (previousFocus === changeDelivery && !delivery.hidden) {
+                    delivery.querySelector("button").focus();
+                } else {
+                    (messageInput.disabled ? resetButton : messageInput).focus();
+                }
             }
             if (reply !== null) {
                 announceReply(reply);
