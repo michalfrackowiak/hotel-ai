@@ -10,7 +10,8 @@ It uses the same receipt logic as live booking with fictional data. Email
 previews reject SMS-only statuses.
 
 The implementation owner passed 91 focused tests. Independent review
-approved the diff after running 28 simulator and rendering tests. Django
+approved the diff after running 28 simulator and rendering tests. All 389
+Django tests passed. Django
 system and migration drift checks passed.
 
 The next 0.6 action is to audit browser validation messages for wording that
