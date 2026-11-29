@@ -47,10 +47,10 @@ VOICE_INTERRUPTION_CHOICES = (
 )
 VOICE_INTERRUPTION_LABELS = dict(VOICE_INTERRUPTION_CHOICES)
 VOICE_TIMEOUT_FIELD = "voice_timeout"
-VOICE_TIMEOUT_STEPS = frozenset({"welcome", "check_in"})
+VOICE_TIMEOUT_STEPS = SILENCE_WINDOW_STEPS
 CONTINUE_IN_CHAT = "continue_in_chat"
 VOICE_TIMEOUT_CHOICES = (
-    ("default", "Follow the usual timeout route"),
+    ("default", "Use the usual timeout behavior"),
     (CONTINUE_IN_CHAT, "End voice and continue in chat"),
 )
 VOICE_TIMEOUT_LABELS = dict(VOICE_TIMEOUT_CHOICES)

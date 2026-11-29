@@ -1,5 +1,21 @@
 # Session handoff
 
+## Later browser voice timeouts
+
+Staff can opt into explicit chat guidance after final voice silence from
+departure through contact confirmation. The combined reception and dedicated
+voice page use the pinned scenario. The simulator previews the usual stop and
+the opt-in action. Later silence leaves the booking at the same step and keeps
+typed replies available.
+
+All 380 Django tests passed, including 35 focused tests. Independent review
+approved the change and passed 22 focused tests. Four simulated browser speech checks
+verified the English and Polish default and opt-in messages. Django system
+and migration drift checks passed.
+
+The next 0.6 action is to review configurable arrival timeout handover wording
+against the approved arrival-to-handover route and its simulator preview.
+
 ## Scenario numeric date order
 
 Staff can set day-first or month-first numeric date order on a browser
