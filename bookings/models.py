@@ -50,6 +50,10 @@ class Booking(models.Model):
     idempotency_key = models.UUIDField(unique=True, editable=False)
     room = models.ForeignKey(Room, on_delete=models.PROTECT, related_name="bookings")
     client = models.ForeignKey(Client, on_delete=models.PROTECT, related_name="bookings")
+    guest_account = models.ForeignKey(
+        "guest_accounts.GuestAccount", on_delete=models.PROTECT, null=True, blank=True,
+        editable=False, related_name="bookings",
+    )
     check_in = models.DateField()
     check_out = models.DateField()
     guests = models.PositiveSmallIntegerField()
