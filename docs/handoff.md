@@ -1,5 +1,21 @@
 # Session handoff
 
+## Delivery receipt simulator coverage
+
+The scenario editor already exposes the waiting, pending, unverified,
+email sent, SMS sent, and booking reference prompts. The simulator now
+also previews pending before the deadline, scheduled SMS retries before
+and at the deadline, uncertain submissions, and missing delivery records.
+It uses the same receipt logic as live booking with fictional data. Email
+previews reject SMS-only statuses.
+
+The implementation owner passed 91 focused tests. Independent review
+approved the diff after running 28 simulator and rendering tests. Django
+system and migration drift checks passed.
+
+The next 0.6 action is to audit browser validation messages for wording that
+still falls outside the scenario editor and simulator.
+
 ## Guest-requested handover wording
 
 The handover step now has a separate chat message for guests who request

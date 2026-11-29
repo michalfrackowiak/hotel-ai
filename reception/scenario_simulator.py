@@ -44,10 +44,15 @@ FICTIONAL_CONTACTS = {
 RECEIPT_METHODS = {"receipt_email": "email", "receipt_sms": "sms"}
 RECEIPT_OUTCOMES = {
     "waiting": (BookingConfirmation.Status.SENDING, False, "Sending before deadline"),
+    "pending_waiting": (BookingConfirmation.Status.PENDING, False, "Pending before deadline"),
+    "retry_waiting": (BookingConfirmation.Status.RETRY_DUE, False, "SMS retry due before deadline"),
     "accepted": (BookingConfirmation.Status.ACCEPTED, False, "Accepted by provider"),
     "pending": (BookingConfirmation.Status.PENDING, True, "Pending at deadline"),
     "unverified": (BookingConfirmation.Status.SENDING, True, "Sending at deadline, unverified"),
+    "retry_unverified": (BookingConfirmation.Status.RETRY_DUE, True, "SMS retry due at deadline, unverified"),
     "failed": (BookingConfirmation.Status.FAILED, False, "Submission failed"),
+    "uncertain": (BookingConfirmation.Status.UNCERTAIN, False, "Submission uncertain"),
+    "missing": (None, False, "No delivery record found"),
 }
 TIMEOUT_STEPS = {
     "arrival_chat_timeout": "check_in",
@@ -133,6 +138,8 @@ class BookingReplySimulationForm(forms.Form):
         input_mode = _reply_input_mode(self.channel, values.get("reply_input_mode"))
         if stage in RECEIPT_METHODS and values.get("receipt_outcome") == "":
             self.add_error("receipt_outcome", "Choose a fictional receipt status.")
+        elif stage == "receipt_email" and values.get("receipt_outcome") in {"retry_waiting", "retry_unverified"}:
+            self.add_error("receipt_outcome", "Scheduled retry statuses are available for SMS receipts only.")
         elif (stage and stage not in RECEIPT_METHODS and stage not in TIMEOUT_STEPS
               and stage not in LATER_VOICE_TIMEOUT_STEPS and stage != REQUESTED_HANDOVER_PROMPT
               and values.get("reply") == ""):
