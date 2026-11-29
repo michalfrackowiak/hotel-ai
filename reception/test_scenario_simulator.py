@@ -167,6 +167,58 @@ class ScenarioSimulatorTests(TestCase):
         self.assertEqual((result["stage"], result["prompt_key"]), ("check_in", "check_in"))
         self.assertEqual(resolve.call_args.args[1], "timeout")
 
+    def test_unrecognized_arrival_uses_its_own_prompt_in_preview_and_browser(self):
+        timeout_text = "The arrival request timed out."
+        unrecognized_text = "Reception can help with your arrival date."
+        version = self.make_version("en", "chat", {"check_in": {
+            "arrival_timeout_handover_chat_text": timeout_text,
+            "arrival_unrecognized_handover_chat_text": unrecognized_text,
+        }})
+        reply = "an unclear date"
+        result = self.preview(version, "check_in", reply=reply)
+        self.assertEqual(result["decisions"], [("check_in", "unrecognized", "handover")])
+        self.assertEqual(result["chat"], unrecognized_text)
+        self.assertEqual(self.preview(version, "arrival_chat_timeout")["chat"], timeout_text)
+        self.assertEqual(self.preview(version, "check_in", reply="tomorrow")["stage"], "check_out")
+
+        review = review_scenario_selection(version.scenario_id, version.pk, actor=self.staff, action="publish")
+        self.assertIn(unrecognized_text, "\n".join(review.diff))
+        publish_scenario_version(
+            version.scenario_id, version.pk, actor=self.staff, expected_version_id=review.expected_version_id,
+            expected_audit_id=review.expected_audit_id, expected_fingerprint=review.fingerprint,
+        )
+        guest = Client()
+
+        def post(**payload):
+            return guest.post(
+                reverse("reception-message"), {"language": "en", **payload}, content_type="application/json",
+            )
+
+        start = post(reset=True).json()
+        turn = {"revision": start["revision"], "message": reply}
+        response = post(**turn)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["reply"], unrecognized_text)
+        self.assertEqual(post(**turn).json()["stale"], True)
+        self.assertEqual(post(start=True, resume=True).json()["reply"], unrecognized_text)
+        handover = StaffHandover.objects.get()
+        self.assertEqual(list(handover.messages.values_list("text", flat=True)), [reply])
+
+    def test_legacy_arrival_handover_wording_falls_back_for_voice_preview(self):
+        primary = {"text": "Recepcja pomoże.", "seconds": 0, "listen": False}
+        edited = {**primary, "text": "Recepcja pomoże ustalić termin."}
+        version = self.make_version("pl", "voice", {"handover": {"voice_parts": [primary]}})
+        reply = "nieczytelna odpowiedź"
+        before = self.preview(version, "check_in", reply=reply)
+        self.assertEqual(before["voice"], [{**primary, "language": "pl"}])
+        step = version.steps.get(key="check_in")
+        step.configuration = {"arrival_unrecognized_handover_voice_parts": [edited]}
+        step.save(update_fields=["configuration"])
+        unrecognized = self.preview(version, "check_in", reply=reply)
+        self.assertEqual(unrecognized["voice"], [{**edited, "language": "pl"}])
+        self.assertEqual(unrecognized["chat"], before["chat"])
+        self.assertEqual(self.preview(version, "arrival_voice_timeout")["voice"], before["voice"])
+
     def test_later_voice_silence_keeps_fictional_booking_at_its_current_step(self):
         stages = {
             "check_out": "check_out", "guests": "guests", "room": "room", "confirm": "confirm",

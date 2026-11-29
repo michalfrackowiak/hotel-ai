@@ -40,6 +40,7 @@ See the [phased roadmap for versions 0.4–1.0](next-versions-roadmap.md) for pr
 - [x] 0.6 scenario numeric date order: set how browser arrival and departure replies interpret localized numeric dates.
 - [x] 0.6 later browser voice timeouts: let staff choose explicit chat guidance after final silence and preview the action with the pinned scenario. [PR #157](https://github.com/michalfrackowiak/hotel-ai/pull/157)
 - [x] 0.6 arrival timeout handover wording: edit and preview the chat wording and spoken segments for the approved arrival-timeout handover. [PR #158](https://github.com/michalfrackowiak/hotel-ai/pull/158)
+- [x] 0.6 unrecognized arrival handover wording: edit and preview the chat wording and spoken segments for unrecognized arrival replies routed to reception. [PR #159](https://github.com/michalfrackowiak/hotel-ai/pull/159)
 - [x] 0.6 scenario simulator voice silence: preview how final silence keeps later booking steps open in chat, with the configured listening window when present.
 - [x] 0.6 scenario simulator parser parity: preview fictional room, email and phone corrections under the selected scenario policy.
 - [x] 0.9 live correction usage: emit a bounded event for a reviewed parser correction that changes a committed booking turn.

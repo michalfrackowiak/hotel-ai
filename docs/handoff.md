@@ -1,5 +1,19 @@
 # Session handoff
 
+## Unrecognized arrival handover wording
+
+Staff can edit the chat wording and voice segments for an unrecognized
+arrival reply that follows the approved handover route. The live browser
+and simulator use the pinned outcome wording. Blank fields inherit available
+shared wording and then use the ordinary handover prompt. Replaying a stale
+turn leaves the original guest message and staff thread in place.
+
+All 385 Django tests passed, including 83 focused tests. Independent review approved the
+diff and passed 27 focused tests. Django system and migration drift checks passed.
+
+The next 0.6 action is to review configurable wording for retry-limit handover
+against the supported steps and simulator preview.
+
 ## Arrival timeout handover wording
 
 Staff can edit chat wording and spoken segments for the approved browser

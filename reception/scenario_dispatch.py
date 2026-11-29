@@ -4,7 +4,7 @@ import logging
 
 from .conversation import _terminal, advance
 from .models import ScenarioTransition
-from .scenario import ARRIVAL_TIMEOUT_HANDOVER_PROMPT, DELIVERY_RETRY_PROMPT, set_prompt
+from .scenario import ARRIVAL_TIMEOUT_HANDOVER_PROMPT, ARRIVAL_UNRECOGNIZED_HANDOVER_PROMPT, DELIVERY_RETRY_PROMPT, set_prompt
 from .scenario_pinning import pinned_scenario_version_id, published_pinned_steps
 from .scenario_step_settings import RETRY_EXHAUSTED_EVENT, RETRY_LIMIT_STEPS, retry_limit_value
 from .scenario_validation import approved_destination
@@ -53,8 +53,9 @@ def advance_web_turn(state, text, parsed, **options):
 
 def advance_pinned_turn(state, text, parsed, *, resolve_transition, **options):
     result = advance(state, text, parsed, resolve_transition=resolve_transition, **options)
-    if options.get("timeout") and state["stage"] == "check_in" and result["stage"] == "handover":
-        set_prompt(result, ARRIVAL_TIMEOUT_HANDOVER_PROMPT)
+    if state["stage"] == "check_in" and result["stage"] == "handover":
+        key = ARRIVAL_TIMEOUT_HANDOVER_PROMPT if options.get("timeout") else ARRIVAL_UNRECOGNIZED_HANDOVER_PROMPT
+        set_prompt(result, key)
     return result
 
 

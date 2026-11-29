@@ -68,6 +68,10 @@ At the Polish welcome, arrival, departure, guest count, room selection, delivery
 
 On a saved arrival step, edit **Arrival timeout handover chat wording** or **Arrival timeout handover voice segments**. The fields apply when browser inactivity follows the approved arrival timeout route to reception. Blank fields inherit available shared timeout wording, then use the pinned handover step wording or the built-in message. Use the arrival timeout previews in the flow overview to see the selected scenario's wording and route. The final voice window uses **End voice and continue in chat** when configured on that step.
 
+## Unrecognized arrival handover wording
+
+On a saved arrival step, edit the chat wording or voice segments for an unrecognized arrival reply routed to reception. Blank fields inherit available shared wording, then use the pinned handover step wording or the built-in message. In the flow overview, preview an arrival reply that the date parser cannot recognize to see the resulting handover. Arrival inactivity has its own wording fields.
+
 ## Browser voice timeout actions
 
 Set **Voice timeout action** to **End voice and continue in chat** on the Polish welcome, arrival, departure, guest count, room selection, quote decision, delivery choice, email, phone or contact confirmation step. The last unanswered listening window stops browser voice, restores the full reply and guides the guest to type in chat at the same step. Earlier listening windows still advance to the next spoken segment. The setting follows the booking's pinned version, including when the guest uses the microphone on the combined reception page. Leave it blank to inherit, or select **Use the usual timeout behavior** to restore the built-in action. At later listening steps, that action ends voice and offers restarting voice or using chat. The flow overview previews the action from the selected scenario.

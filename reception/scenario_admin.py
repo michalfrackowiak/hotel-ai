@@ -9,7 +9,7 @@ from django.utils.decorators import method_decorator
 from django.views.decorators.http import require_http_methods
 
 from .models import Scenario, ScenarioPublication, ScenarioStep, ScenarioTransition, ScenarioVersion
-from .scenario import ARRIVAL_TIMEOUT_HANDOVER_PROMPT, DELIVERY_RETRY_PROMPT, default_chat_text, default_voice_parts
+from .scenario import ARRIVAL_HANDOVER_PROMPTS, DELIVERY_RETRY_PROMPT, default_chat_text, default_voice_parts
 from .scenario_answers import MAX_ANSWER_LABEL, ROOM_ANSWER_LABEL, answer_label_defaults, answer_label_fields
 from .scenario_editor import ARRIVAL_KEYS, VoicePartsField, _fields, _placeholder_help
 from .scenario_step_settings import (
@@ -416,10 +416,12 @@ class ScenarioStepDraftForm(forms.ModelForm):
                 prompt_default_source = "the usual delivery prompt"
                 if step.version.base_version_id:
                     prompt_default_source = "the shared retry wording when available, otherwise the usual delivery prompt"
-            if key == ARRIVAL_TIMEOUT_HANDOVER_PROMPT:
+            if key in ARRIVAL_HANDOVER_PROMPTS:
                 prompt_default_source = "the usual handover prompt"
                 if step.version.base_version_id:
-                    prompt_default_source = "the shared timeout wording when available, otherwise the usual handover prompt"
+                    prompt_default_source = (
+                        "the shared wording for this outcome when available, otherwise the usual handover prompt"
+                    )
             if chat := self.fields.get(chat_name):
                 default = default_chat_text(scenario.language, key)
                 self.initial[chat_name] = configuration.get(chat_name, "")
