@@ -44,6 +44,14 @@ docker compose exec web python manage.py test
 
 The GitHub Actions checks also exercise isolated speech-controller and recovery tools, Compose configuration, and a hosted browser parser rehearsal. See [the workflow](.github/workflows/checks.yml) for the full check list.
 
+## Google guest sign-in pilot
+
+Guest sign-in is disabled by default. Guests can book without an account. The live Google sign-in pilot still needs a hotel-approved HTTPS hostname and a real browser verification run. See the [pilot setup and verification guide](docs/google-guest-signin-readiness.md).
+
+Create a web application client in [Google Auth Platform Clients](https://console.cloud.google.com/auth/clients). Add the approved HTTPS origin, such as `https://reception.example.com`, under **Authorized JavaScript origins**. Include a non-default port if the deployment uses one. In Hotel-ai, set `HOTEL_GOOGLE_GUEST_HOST` to the bare hostname, such as `reception.example.com`. Set `HOTEL_GOOGLE_CLIENT_ID` to the public web client ID. This flow requires no OAuth client secret. Follow the guide to configure the pilot proxy and verify TLS and anonymous booking before setting `HOTEL_GOOGLE_GUEST_SIGNIN_ENABLED=1`.
+
+Signed-in guests can open **My stays** to see recent bookings linked to their account. New chat and browser voice bookings are linked when the signed-in guest explicitly confirms. Earlier bookings remain available through **My booking** with their confirmation number.
+
 ## Development environment
 
 Use Git, authenticated GitHub CLI, Docker with Compose, and Node.js 20 or newer for browser automation. Python 3.13 is useful for host-side checks. Clone the private repository with `gh repo clone michalfrackowiak/hotel-ai`.

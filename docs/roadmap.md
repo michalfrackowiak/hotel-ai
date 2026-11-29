@@ -86,7 +86,7 @@ See the [phased roadmap for versions 0.4–1.0](next-versions-roadmap.md) for pr
 
 - [x] 0.8 account stay list for bookings linked to a verified guest account.
 
-- [ ] 0.8 Google guest pilot: verify real bilingual sign-in and anonymous booking on the approved hostname with the hotel Google web client.
+- [ ] 0.8 Google guest pilot: register the hotel-approved HTTPS origin, configure the public Web client ID, and verify real bilingual sign-in and anonymous booking. See [pilot setup in the README](../README.md#google-guest-sign-in-pilot).
 
 ## Alpha
 

@@ -1,5 +1,12 @@
 # Session handoff
 
+## Google guest pilot setup in the README
+
+The README links to Google Auth Platform and describes the information needed
+to configure guest sign-in. The next action is to confirm the hotel-approved
+HTTPS origin and the hotel project's public Web client ID, then run the live
+English and Polish pilot. Keep the pilot acceptance gate open until that run.
+
 ## Reception keyboard focus
 
 Keyboard focus returns to the first delivery option after changing the
