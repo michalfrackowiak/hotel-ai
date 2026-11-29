@@ -1,5 +1,20 @@
 # Session handoff
 
+## Guest-requested handover wording
+
+The handover step now has a separate chat message for guests who request
+reception from the dedicated voice page. The browser opens the chat composer
+and uses the original pinned scenario, with the existing English or Polish
+message as the fallback. The simulator previews the same action without
+opening a staff thread.
+
+All 387 Django tests passed, along with the system and migration drift
+checks. The implementation owner ran 72 focused tests and independent
+review ran 28 focused tests. All passed.
+
+The next 0.6 action is to audit delivery receipt wording in the scenario
+editor and simulator for provider outcomes that still lack configuration.
+
 ## Retry-limit handover wording
 
 Staff can edit the chat wording and spoken segments on the browser step whose

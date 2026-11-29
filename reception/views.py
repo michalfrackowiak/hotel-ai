@@ -26,7 +26,8 @@ from .parser_review import review_booking_input
 from .parsing import parse_stay_input
 from .receipt import DELIVERY_PENDING, refresh_receipt
 from .scenario import (
-    ENGLISH_WEB_GREETING, render_chat, scenario_overrides, set_prompt, split_voice_parts, voice_segments,
+    ENGLISH_WEB_GREETING, REQUESTED_HANDOVER_COPY, REQUESTED_HANDOVER_PROMPT, render_chat, scenario_overrides,
+    set_prompt, split_voice_parts, voice_segments,
 )
 from .scenario_answers import answer_label_fields, quick_reply_defaults, suggestions, validate_answer_labels
 from .scenario_dispatch import RETRY_HANDOVER, advance_web_turn, resolve_web_transition
@@ -109,10 +110,6 @@ def index(request, mode="combined"):
 VOICE_HANDOVER_STAGES = frozenset({
     "welcome", "check_in", "check_out", "guests", "room", "confirm", "delivery", "email", "phone", "contact_confirm",
 })
-VOICE_HANDOVER_REPLY = {
-    "en": "You can leave a message for reception staff here.",
-    "pl": "Możesz tutaj zostawić wiadomość dla pracownika recepcji.",
-}
 
 
 def _can_request_voice_handover(state):
@@ -408,8 +405,10 @@ def message(request):
             handover = StaffHandover.objects.create(conversation=conversation, language=language)
             state = {
                 "stage": "handover", "language": language, "revision": uuid4().hex, "flow": "neptun",
-                "reply": VOICE_HANDOVER_REPLY[language], "handover_id": handover.pk, "requested_handover": True,
+                "reply": REQUESTED_HANDOVER_COPY[language], "handover_id": handover.pk, "requested_handover": True,
             }
+            if pinned_scenario_version_id(conversation.state) is not None:
+                set_prompt(state, REQUESTED_HANDOVER_PROMPT)
         elif edit:
             if action not in edit_actions(state):
                 return _result(state, stale=True)

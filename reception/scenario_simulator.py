@@ -17,7 +17,7 @@ from .parser_review import extracted_booking_value, review_text_allowed
 from .parser_training import CONTACT_STAGES, apply_reviewed_correction, validate_correction
 from .parsing import StayDates, parse_stay_input
 from .receipt import DELIVERY_PENDING, apply_receipt_outcome, start_receipt
-from .scenario import default_chat_text, render_chat, set_prompt, split_voice_parts, voice_segments
+from .scenario import REQUESTED_HANDOVER_PROMPT, default_chat_text, render_chat, set_prompt, split_voice_parts, voice_segments
 from .scenario_dispatch import RETRY_COUNT, RETRY_HANDOVER, advance_counted_turn, advance_pinned_turn
 from .scenario_pinned_prompts import browser_prompt_bindings, browser_prompt_overrides
 from .scenario_step_settings import (
@@ -80,6 +80,7 @@ class BookingReplySimulationForm(forms.Form):
         ("room", "Room selection"), ("confirm", "Quote decision"),
         ("delivery", "Delivery choice"), ("email", "Email entry"), ("phone", "Phone entry"),
         ("confirm_email", "Contact review (email)"), ("confirm_sms", "Contact review (SMS)"),
+        (REQUESTED_HANDOVER_PROMPT, "Guest requests reception from the voice page"),
         ("receipt_email", "Delivery receipt (email)"), ("receipt_sms", "Delivery receipt (SMS)"),
         ("arrival_chat_timeout", "Arrival timeout (chat)"),
         ("arrival_voice_timeout", "Arrival timeout (final voice listening window)"),
@@ -133,7 +134,8 @@ class BookingReplySimulationForm(forms.Form):
         if stage in RECEIPT_METHODS and values.get("receipt_outcome") == "":
             self.add_error("receipt_outcome", "Choose a fictional receipt status.")
         elif (stage and stage not in RECEIPT_METHODS and stage not in TIMEOUT_STEPS
-              and stage not in LATER_VOICE_TIMEOUT_STEPS and values.get("reply") == ""):
+              and stage not in LATER_VOICE_TIMEOUT_STEPS and stage != REQUESTED_HANDOVER_PROMPT
+              and values.get("reply") == ""):
             self.add_error("reply", "Enter an example guest reply.")
         if stage and (prior_retries := values.get("prior_retries")):
             retry_step = "contact_confirm" if stage in FICTIONAL_CONTACTS else stage
@@ -214,6 +216,10 @@ def simulate_booking_reply(
     if fictional_contact:
         stage = "contact_confirm"
     decisions = []
+
+    if stage == REQUESTED_HANDOVER_PROMPT:
+        state = set_prompt({"language": language, "stage": "handover"}, REQUESTED_HANDOVER_PROMPT)
+        return {"requested_handover": True, **_render_result(language, channel, configurations, state, decisions)}
 
     def resolve(state, event):
         source = state["stage"]

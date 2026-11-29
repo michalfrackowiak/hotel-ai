@@ -110,6 +110,7 @@ The current admin edits prompt text and voice segments; conversation transitions
 - [x] Configure chat wording and spoken segments for arrival timeout handover and preview the wording on the approved route.
 - [x] Configure and preview separate chat wording and spoken segments for unrecognized arrival replies routed to reception.
 - [x] Configure and preview chat wording and spoken segments for retry-limit handover on supported browser steps.
+- [x] Configure and preview the chat message shown when a guest requests reception from the dedicated voice page.
 - [ ] Extend editing to other parser settings, additional validation messages, allowed branches, timeout actions, and delivery/handover behavior.
 - [ ] Permit adding/reordering optional steps and routing through approved actions. Keep availability, price calculation, required consent and atomic booking creation as enforced server invariants. Forbid arbitrary Python, SQL or unvalidated external actions in the editor.
 - [x] Provide a read-only admin flow overview of the saved or effective inherited graph and its validation findings.

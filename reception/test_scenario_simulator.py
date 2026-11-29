@@ -68,6 +68,46 @@ class ScenarioSimulatorTests(TestCase):
         self.assertEqual({part["language"] for part in preview["voice"]}, {"en"})
         self.assertEqual(preview["decisions"], [])
 
+    def test_requested_handover_uses_distinct_pinned_chat_wording_on_the_voice_page(self):
+        message = "Napisz do recepcji tutaj."
+        version = self.make_version("pl", "voice", {"handover": {
+            "voice_parts": [{"text": "Recepcja pomoże.", "seconds": 0, "listen": False}],
+        }})
+        default = self.preview(version, "requested_handover")
+        self.assertEqual(default["chat"], "Możesz tutaj zostawić wiadomość dla pracownika recepcji.")
+        self.assertEqual(default["voice"], [])
+        step = version.steps.get(key="handover")
+        editor = self.client.get(reverse("admin:reception_scenariostep_change", args=[step.pk]))
+        self.assertContains(editor, "requested_handover_chat_text")
+        self.assertNotContains(editor, "requested_handover_voice_parts")
+        step.configuration["requested_handover_chat_text"] = message
+        step.save(update_fields=["configuration"])
+        preview = self.preview(version, "requested_handover")
+        self.assertEqual((preview["stage"], preview["chat"], preview["decisions"]), ("handover", message, []))
+        self.assertFalse(StaffHandover.objects.exists())
+        review = review_scenario_selection(version.scenario_id, version.pk, actor=self.staff, action="publish")
+        self.assertIn(message, "\n".join(review.diff))
+        publish_scenario_version(
+            version.scenario_id, version.pk, actor=self.staff, expected_version_id=review.expected_version_id,
+            expected_audit_id=review.expected_audit_id, expected_fingerprint=review.fingerprint,
+        )
+        guest = Client()
+
+        def post(**payload):
+            return guest.post(
+                reverse("reception-message"), {"language": "pl", **payload}, content_type="application/json",
+            )
+
+        opening = post(reset=True, voice=True).json()
+        payload = {"revision": opening["revision"], "handover": True, "voice": True}
+        result = post(**payload)
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual((result.json()["stage"], result.json()["reply"]), ("handover", message))
+        self.assertNotIn("voice_parts", result.json())
+        self.assertTrue(post(**payload).json()["stale"])
+        self.assertEqual(post(start=True, resume=True).json()["reply"], message)
+        self.assertFalse(StaffHandover.objects.get().messages.exists())
+
     def test_final_voice_silence_can_keep_chat_open_without_changing_chat_timeout(self):
         version = self.make_version("pl", "voice", {"welcome": {"voice_timeout": "continue_in_chat"}})
 
