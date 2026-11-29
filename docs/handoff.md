@@ -1,5 +1,21 @@
 # Session handoff
 
+## Arrival timeout handover wording
+
+Staff can edit chat wording and spoken segments for the approved browser
+arrival timeout route to reception. The live booking and the simulator use
+the selected scenario. Each blank field uses available shared timeout wording,
+then the usual handover wording. The voice action that continues the booking
+in chat still keeps the guest at arrival.
+
+The implementation passed 81 focused tests and independent review approved
+the final diff. Django system and migration drift checks passed. The Windows
+suite passed 382 of 383 tests. The same intermittent session-expiry failure
+also reproduced on an untouched checkout of base commit `9108db0`.
+
+The next 0.6 action is to review wording for the separate unrecognized-arrival
+handover route against the approved graph.
+
 ## Later browser voice timeouts
 
 Staff can opt into explicit chat guidance after final voice silence from

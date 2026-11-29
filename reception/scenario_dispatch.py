@@ -4,7 +4,7 @@ import logging
 
 from .conversation import _terminal, advance
 from .models import ScenarioTransition
-from .scenario import DELIVERY_RETRY_PROMPT, set_prompt
+from .scenario import ARRIVAL_TIMEOUT_HANDOVER_PROMPT, DELIVERY_RETRY_PROMPT, set_prompt
 from .scenario_pinning import pinned_scenario_version_id, published_pinned_steps
 from .scenario_step_settings import RETRY_EXHAUSTED_EVENT, RETRY_LIMIT_STEPS, retry_limit_value
 from .scenario_validation import approved_destination
@@ -51,6 +51,13 @@ def advance_web_turn(state, text, parsed, **options):
     return advance_counted_turn(state, text, parsed, resolve_web_transition, get_retry_limit, **options)
 
 
+def advance_pinned_turn(state, text, parsed, *, resolve_transition, **options):
+    result = advance(state, text, parsed, resolve_transition=resolve_transition, **options)
+    if options.get("timeout") and state["stage"] == "check_in" and result["stage"] == "handover":
+        set_prompt(result, ARRIVAL_TIMEOUT_HANDOVER_PROMPT)
+    return result
+
+
 def advance_counted_turn(state, text, parsed, resolve_transition, get_retry_limit, **options):
     stage = state["stage"]
     retried = False
@@ -62,7 +69,7 @@ def advance_counted_turn(state, text, parsed, resolve_transition, get_retry_limi
             retried = True
         return destination
 
-    result = advance(state, text, parsed, resolve_transition=resolve, **options)
+    result = advance_pinned_turn(state, text, parsed, resolve_transition=resolve, **options)
     if retried and result["stage"] == stage:
         if stage == "delivery":
             set_prompt(result, DELIVERY_RETRY_PROMPT)

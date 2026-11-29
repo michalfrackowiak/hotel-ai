@@ -18,7 +18,7 @@ from .parser_training import CONTACT_STAGES, apply_reviewed_correction, validate
 from .parsing import StayDates, parse_stay_input
 from .receipt import DELIVERY_PENDING, apply_receipt_outcome, start_receipt
 from .scenario import default_chat_text, render_chat, set_prompt, split_voice_parts, voice_segments
-from .scenario_dispatch import RETRY_COUNT, RETRY_HANDOVER, advance_counted_turn
+from .scenario_dispatch import RETRY_COUNT, RETRY_HANDOVER, advance_counted_turn, advance_pinned_turn
 from .scenario_pinned_prompts import browser_prompt_bindings, browser_prompt_overrides
 from .scenario_step_settings import (
     ARRIVAL_INPUT_FIELD, CONTINUE_IN_CHAT, MAX_RETRY_LIMIT, PARSER_CORRECTIONS_STEPS, REQUIRE_ARRIVAL_RANGE,
@@ -234,7 +234,7 @@ def simulate_booking_reply(
             preview["voice"] = []
             preview["voice_fallback"] = ""
         else:
-            result = advance(state, "", None, voice=voice, timeout=True, resolve_transition=resolve)
+            result = advance_pinned_turn(state, "", None, voice=voice, timeout=True, resolve_transition=resolve)
             preview = _render_result(language, channel, configurations, result, decisions)
         return {"timeout": True, "continue_in_chat": continue_in_chat, **preview}
 

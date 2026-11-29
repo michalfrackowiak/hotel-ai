@@ -1,16 +1,17 @@
 from datetime import date, timedelta
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from bookings.models import Booking, BookingConfirmation, Price, Room
 
 from . import scenario_simulator
+from .conversation import new_conversation
 from .models import Conversation, ParserSample, Scenario, ScenarioStep, ScenarioTransition, ScenarioVersion, StaffHandover
-from .scenario_dispatch import RETRY_COUNT
+from .scenario_dispatch import RETRY_COUNT, advance_pinned_turn
 from .scenario_publication import publish_scenario_version, review_scenario_selection
 from .scenario_validation import APPROVED_STEPS, APPROVED_TRANSITIONS
 
@@ -80,6 +81,91 @@ class ScenarioSimulatorTests(TestCase):
         self.assertFalse(chat["continue_in_chat"])
         self.assertEqual(chat["stage"], "check_in")
         self.assertEqual(chat["decisions"], [("welcome", "timeout", "check_in")])
+
+    @override_settings(HOTEL_PIPER_URL="http://127.0.0.1:1234")
+    def test_arrival_timeout_uses_inherited_wording_only_for_approved_handover(self):
+        for language, channel, field, timeout_text, fallback_text in (
+            ("en", "chat", "chat_text", "An arrival reply timed out.", "Reception will help."),
+            ("pl", "voice", "voice_parts", "Czas odpowiedzi minął.", "Recepcja pomoże."),
+        ):
+            with self.subTest(language=language, channel=channel):
+                timeout_wording = timeout_text
+                fallback_wording = fallback_text
+                if channel == "voice":
+                    timeout_wording = [{"text": timeout_text, "seconds": 0, "listen": False}]
+                    fallback_wording = [{"text": fallback_text, "seconds": 0, "listen": False}]
+                shared = self.make_version(language, "shared", {
+                    "check_in": {f"arrival_timeout_handover_{field}": timeout_wording},
+                    "handover": {field: fallback_wording},
+                })
+                ScenarioVersion.objects.filter(pk=shared.pk).update(published_at=timezone.now())
+                version = self.make_version(language, channel, base_version=shared)
+                voice = channel == "voice"
+                fixture = "arrival_voice_timeout" if voice else "arrival_chat_timeout"
+                preview = self.preview(version, fixture)
+                self.assertEqual(preview["decisions"], [("check_in", "timeout", "handover")])
+                self.assertEqual(preview["voice"][0]["text"] if voice else preview["chat"], timeout_text)
+                ordinary = self.preview(version, "check_in", reply="????")
+                self.assertEqual(ordinary["voice"][0]["text"] if voice else ordinary["chat"], fallback_text)
+
+                review = review_scenario_selection(version.scenario_id, version.pk, actor=self.staff, action="publish")
+                self.assertIn(timeout_text, "\n".join(review.diff))
+                publish_scenario_version(
+                    version.scenario_id, version.pk, actor=self.staff, expected_version_id=review.expected_version_id,
+                    expected_audit_id=review.expected_audit_id, expected_fingerprint=review.fingerprint,
+                )
+                guest = Client()
+
+                def post(**payload):
+                    response = guest.post(
+                        reverse("reception-message"), {"language": language, **payload}, content_type="application/json",
+                    )
+                    self.assertEqual(response.status_code, 200, response.content)
+                    return response.json()
+
+                voice_payload = {"voice": True} if voice else {}
+                entry = post(reset=True, **voice_payload)
+                if language == "pl":
+                    entry = post(revision=entry["revision"], timeout=True, **voice_payload)
+                self.assertEqual(entry["stage"], "check_in")
+                handovers = StaffHandover.objects.count()
+                result = post(revision=entry["revision"], timeout=True, **voice_payload)
+                self.assertEqual(result["stage"], "handover")
+                resume = post(start=True, resume=True, **voice_payload)
+                for outcome in (result, resume):
+                    self.assertEqual(outcome["voice_parts"][0]["text"] if voice else outcome["reply"], timeout_text)
+                if voice:
+                    with patch("reception.views.synthesize", return_value=b"test audio") as synthesize:
+                        audio = guest.post(reverse("reception-audio"), {
+                            "revision": result["revision"], "part": 0, "voice_key": result["voice_key"],
+                        }, content_type="application/json")
+                    self.assertEqual(audio.status_code, 200)
+                    synthesize.assert_called_once_with(timeout_text, language)
+                self.assertEqual(StaffHandover.objects.count(), handovers + 1)
+                self.assertFalse(StaffHandover.objects.latest("pk").messages.exists())
+
+    def test_arrival_timeout_keeps_primary_wording_without_an_override_and_respects_continue_in_chat(self):
+        version = self.make_version("en", "chat", {"handover": {"chat_text": "Reception will help."}})
+        fallback = self.preview(version, "arrival_chat_timeout")
+        self.assertEqual((fallback["stage"], fallback["chat"]), ("handover", "Reception will help."))
+        step = version.steps.get(key="check_in")
+        step.configuration = {
+            "voice_timeout": "continue_in_chat",
+            "arrival_timeout_handover_chat_text": "An arrival reply timed out.",
+        }
+        step.save(update_fields=["configuration"])
+        continued = self.preview(version, "arrival_voice_timeout")
+        self.assertEqual((continued["stage"], continued["decisions"]), ("check_in", []))
+        self.assertTrue(continued["continue_in_chat"])
+        self.assertNotIn("An arrival reply timed out.", continued["chat"])
+
+    def test_missing_arrival_timeout_edge_keeps_the_current_prompt(self):
+        resolve = Mock(return_value=None)
+        result = advance_pinned_turn(
+            new_conversation("en", "check_in"), "", None, timeout=True, resolve_transition=resolve,
+        )
+        self.assertEqual((result["stage"], result["prompt_key"]), ("check_in", "check_in"))
+        self.assertEqual(resolve.call_args.args[1], "timeout")
 
     def test_later_voice_silence_keeps_fictional_booking_at_its_current_step(self):
         stages = {
