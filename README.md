@@ -68,3 +68,11 @@ Use Git, authenticated GitHub CLI, Docker with Compose, and Node.js 20 or newer 
 
 - `code-review-and-quality`, `context-engineering`, and `incremental-implementation` come from [Agent Skills](https://github.com/addyosmani/agent-skills/tree/301b02b12bff98e4688e6984af6556802322bbde/skills). The MIT license and the referenced checklists are included. The handoff and completion guidance follows this project's authorized review and merge workflow.
 - `gh-fix-ci` comes from [OpenAI's curated skills](https://github.com/openai/skills/tree/49f948faa9258a0c61caceaf225e179651397431/skills/.curated/gh-fix-ci) and includes its upstream license. Its workflow uses the project's existing authorization to fix and recheck failing milestone checks.
+
+## Technology Stack
+
+- **Language:** Python
+- **Framework:** Django 5.2 (bookings, guest_accounts, reception, telephony, speech_controller apps), Gunicorn, Whitenoise, PyJWT
+- **Integrations:** Twilio (telephony), Google API (calendar)
+- **Speech stack:** ASR runtime (`asr_runtime/`), Piper TTS runtime (`piper_runtime/`), speech router — deployed as separate Docker Compose stacks (compose.*.yaml per service)
+- **Model providers:** pluggable `model_providers/` module
