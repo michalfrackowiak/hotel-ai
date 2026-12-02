@@ -1,40 +1,124 @@
 # Hotel-ai
 
-Hotel-ai is a bilingual hotel reception application for making room reservations in English and Polish. It combines a Django booking engine and staff admin with browser-based chat and voice. Optional model integrations can help interpret free-form dates and guest counts; the built-in parser works without a model provider.
+**Hotel-ai** is a bilingual (English / Polish) hotel reception application. Guests book rooms through a conversational chat or voice interface in the browser, while staff manage room inventory, reservations, booking scenarios, and confirmation delivery from Django admin. The core booking engine works entirely without an external model provider; optional hosted models can interpret more free-form replies.
 
-## Capabilities and architecture
+---
 
-- Guests can switch between dedicated chat and voice pages while keeping their booking draft. They can review and edit recognized replies, choose dates with the date picker, and check the quoted stay and price before confirming. Guests who request reception from the voice page continue in chat with staff.
-- Django manages room inventory, nightly prices, reservations, guest conversations, and staff workflows. Staff can edit and publish booking scenarios, review parser corrections, and manage handovers and confirmation delivery.
-- Optional integrations include hosted OpenAI-compatible models or Ollama, Piper speech generation and Vosk recognition, Google Calendar synchronization, email or SMS confirmations, inbound phone booking, and Google guest sign-in. Each integration requires its own configuration; see the linked setup guides below.
-- The core application is a Django service with SQLite persistence. Docker Compose provides the local web service and separate overlays for optional services. The `reception`, `bookings`, `guest_accounts`, `telephony`, and `model_providers` Django apps cover guest and staff workflows; `speech_controller` contains the separate speech-routing and operations controller.
+## Screenshots
 
-## Run the reception locally
+| Voice booking | Room availability |
+| --- | --- |
+| ![Voice booking page](img/voice%20booking.png) | ![Room availability](img/check%20rooms.png) |
 
-Copy `.env.example` to `.env`. Set `BOOKING_API_KEY` to a private random value to enable the booking API. To create a demo administrator, set `HOTEL_DEMO_ADMIN_USERNAME` and choose a local-only `HOTEL_DEMO_ADMIN_PASSWORD`. Keep `.env` private and do not commit credentials.
+| Guest chat with stay summary | Staff admin |
+| --- | --- |
+| ![Chat booking](img/chat%20booking.png) | ![Admin](img/admin%20-%20hotel%20operations.png) |
+
+---
+
+## Table of contents
+
+- [Features](#features)
+- [Architecture](#architecture)
+- [Technology stack](#technology-stack)
+- [Quick start](#quick-start)
+- [User guide](#user-guide)
+- [Configuration](#configuration)
+- [Optional integrations](#optional-integrations)
+- [Running the checks](#running-the-checks)
+- [Development workflow](#development-workflow)
+- [Documentation index](#documentation-index)
+
+---
+
+## Features
+
+- **Conversational booking** — guests reserve rooms through chat or voice. The reception asks for arrival and departure dates, guest count, and contact details, shows the room and total price, and asks for explicit confirmation before creating a reservation.
+- **Voice input** — the same reception conversation is available as a spoken flow in the browser. Microphone audio is transcribed and the reception replies are spoken back to the guest.
+- **Date understanding** — a built-in bilingual date parser handles direct replies, embedded date fragments, month abbreviations, relative dates, and year inference. Staff can review parser corrections and preview proposed changes before applying them.
+- **Room inventory management** — staff manage rooms, maximum occupancy, and nightly prices. Availability and quotes are computed from the inventory.
+- **Booking scenarios** — staff can author, preview, publish, and roll back versioned booking scenarios that customize prompts, spoken segments, retry wording, and handover behavior.
+- **Staff handover** — conversations that need a human are routed to reception staff for review.
+- **Confirmation delivery** — guests choose email or SMS readback for their booking confirmation; delivery outcomes are auditable in admin.
+- **Optional guest accounts** — Google guest sign-in links bookings to a returning guest's account, with a **My stays** view.
+
+## Architecture
+
+Hotel-ai is a Django application with SQLite persistence, served by Gunicorn. Docker Compose runs the local web service, and separate Compose overlays start the optional services:
+
+| Component | Description |
+| --- | --- |
+| `web` | The Django reception service: chat, booking engine, and staff admin. |
+| `asr_runtime/` | Automatic speech recognition runtime for the voice flows. |
+| `piper_runtime/` | Piper TTS runtime for spoken replies. |
+| `speech_controller/` | Separate speech-routing and operations controller with its own admin tools. |
+| `bookings` | Room inventory, reservations, prices, and availability. |
+| `reception` | Guest-facing conversation flows and booking scenarios. |
+| `guest_accounts` | Guest identity and linked stays. |
+| `model_providers` | Pluggable model integrations (hosted OpenAI-compatible APIs or local Ollama). |
+| `telephony` | Optional inbound phone booking via Twilio. |
+
+## Technology stack
+
+| Layer | Technology |
+| --- | --- |
+| Language | Python 3.13 ([requirements.txt](requirements.txt)) |
+| Web framework | Django 5.2 with Gunicorn and Whitenoise |
+| Auth / tokens | PyJWT, Google Auth libraries, optional Google guest sign-in |
+| Database | SQLite (persisted in a Docker volume) |
+| Integrations | Twilio (telephony and SMS), Google Calendar API |
+| Speech recognition | Vosk via the ASR runtime (`asr_runtime/`) |
+| Speech synthesis | Piper TTS (`piper_runtime/`) |
+| Speech routing | Separate operations controller (`speech_controller/`) |
+| Model providers | Pluggable `model_providers/` module — hosted OpenAI-compatible APIs or local Ollama |
+| Frontend | Server-rendered Django templates with browser JavaScript for chat, voice capture, and the date picker |
+| Packaging & deployment | Docker, Docker Compose overlays (`compose.*.yaml`), systemd deployment for Linux servers ([server deployment guide](docs/server-deployment.md)) |
+| CI | GitHub Actions ([checks.yml](.github/workflows/checks.yml)) — Django checks, tests, Compose validation, hosted browser rehearsals |
+
+## Quick start
+
+Copy the environment template, set `BOOKING_API_KEY`, and optionally create a demo administrator:
 
 ```sh
+cp .env.example .env
 docker compose up --build --wait
 docker compose exec web python manage.py seed_demo
 ```
 
-Open [Hotel-ai reception](http://127.0.0.1:8080/) and choose **English** or **Polski**. The chat asks for dates, guest count, and contact details, then shows the room and total before asking you to confirm. A confirmed stay appears in Django admin with its booking reference.
+Open [Hotel-ai reception](http://127.0.0.1:8080/) and choose **English** or **Polski**. The chat asks for dates, guest count, and contact details, then shows the room and total before asking you to confirm. Click **Start voice booking** to talk to the same reception and hear its replies.
 
-Click **Start voice booking** to talk to the same reception and hear its replies. See [browser voice setup](docs/browser-voice.md) for microphone access and spoken confirmation.
+Keep `.env` private and do not commit credentials. The demo seed creates `ROOM-2` for up to two guests at PLN 120.00 per night and `ROOM-6` for up to six guests at PLN 200.00 per night. Re-running the seed preserves existing prices and administrator credentials.
 
-For a separate Linux server, see the [server deployment guide](docs/server-deployment.md) for Django, Piper, and the public HTTPS reception. Use the SSH tunnel for private administration.
+## Configuration
 
-The chat works with the built-in parser by default. To interpret more free-form dates and guest counts, [configure a hosted model or Ollama](docs/model-providers.md) in Django admin.
+Configuration is supplied in `.env`. See [`.env.example`](.env.example) for the full list of supported variables.
 
-Optional integrations are configured separately: [room calendars](docs/room-calendars.md), [phone booking](docs/phone-booking.md), [email and SMS confirmations](docs/booking-confirmations.md), and [Google guest sign-in](docs/google-guest-signin-readiness.md).
+| Variable | Purpose |
+| --- | --- |
+| `BOOKING_API_KEY` | Private key that enables the booking API. |
+| `DJANGO_SECRET_KEY` | Secret key for the Django deployment. |
+| `DJANGO_ALLOWED_HOSTS` | Hostnames allowed to serve the application. |
+| `HOTEL_DEMO_ADMIN_USERNAME` / `HOTEL_DEMO_ADMIN_PASSWORD` | Optional local-only demo administrator. |
+| `HOTEL_MODEL_API_KEY` / `HOTEL_MODEL_BASE_URL` | Optional hosted model provider for free-form replies. |
+| `HOTEL_GOOGLE_GUEST_SIGNIN_ENABLED`, `HOTEL_GOOGLE_GUEST_HOST`, `HOTEL_GOOGLE_CLIENT_ID` | Optional Google guest sign-in pilot. |
+| `HOTEL_PHONE_PORT`, `HOTEL_TELEPHONY_PUBLIC_BASE_URL`, `HOTEL_TWILIO_AUTH_TOKEN`, `HOTEL_TWILIO_SMS_FROM` | Optional inbound phone booking and SMS confirmations via Twilio. |
+| `HOTEL_SMTP_HOST`, `HOTEL_SMTP_PORT`, `HOTEL_SMTP_USER`, `HOTEL_SMTP_PASSWORD`, `HOTEL_CONFIRMATION_FROM` | Optional email confirmation delivery. |
+| `HOTEL_SPEECH_CONTROLLER_URL`, `HOTEL_SPEECH_CONTROLLER_TOKEN` | Optional private speech-controller status in admin. |
 
-Open [Django admin](http://127.0.0.1:8080/admin/) to manage the room inventory and nightly prices and inspect confirmed bookings. The seed creates `ROOM-2` for up to two guests at PLN 120.00 per night and `ROOM-6` for up to six guests at PLN 200.00 per night. Re-running the seed preserves existing prices and administrator credentials. A Docker volume persists the SQLite database.
+## Optional integrations
 
-The admin homepage links to workflows available to your staff account. Use **Room inventory** to pause new reservations for a room, **Reservations** to filter arrivals and departures by the hotel’s local date, and **Date parser settings → Preview dates** to try a fictional Polish or English reply using saved settings. The private admin also contains tools for staff handover, scenario authoring and publication, parser review, and optional speech operations; access depends on the staff account's permissions.
+Each integration is configured separately and is disabled by default:
 
-Staff with scenario access can preview fictional bookings in the simulator using typed or transcribed replies. Scenario drafts can customize chat prompts, spoken segments, and wording for supported outcomes such as retry limits and guest-requested handover. Staff with publication access can review and publish a draft or roll back to a previously published version. Active browser bookings keep their pinned version. See the [scenario version guide](docs/scenario-version-records.md).
+- **Hosted models or Ollama** — interpret more free-form dates and guest counts. Configure them in Django admin; see the [model provider guide](docs/model-providers.md).
+- **Browser voice access** — microphone permission and spoken confirmation setup: [browser voice](docs/browser-voice.md).
+- **Public server deployment** — Django, Piper, and a public HTTPS reception on a separate Linux server: [server deployment guide](docs/server-deployment.md).
+- **Room calendars** — publish room availability to Google Calendar. See the [room calendar guide](docs/room-calendars.md).
+- **Phone booking** — reserve rooms over an inbound Twilio phone line. See the [phone booking guide](docs/phone-booking.md).
+- **Private parser review** — optional staff parser-training tools, enabled with `HOTEL_PARSER_TRAINING_ENABLED=1`. See the [parser training guide](docs/parser-training.md).
+- **Email and SMS confirmations** — deliver booking confirmations. See the [confirmation delivery guide](docs/booking-confirmations.md).
+- **Google guest sign-in pilot** — link returning guests' bookings to their account. See the [pilot setup guide](docs/google-guest-signin-readiness.md).
 
-See the [booking API reference](docs/booking-api.md) for availability and confirmation requests. Compose runs the Django development server on `127.0.0.1`, with `DJANGO_DEBUG=1` by default to serve the admin assets. Set `HOTEL_PORT` in `.env` if port 8080 is in use.
+## Running the checks
 
 ```sh
 docker compose exec web python manage.py check
@@ -42,24 +126,33 @@ docker compose exec web python manage.py makemigrations --check --dry-run
 docker compose exec web python manage.py test
 ```
 
-The GitHub Actions checks also exercise isolated speech-controller and recovery tools, Compose configuration, and a hosted browser parser rehearsal. See [the workflow](.github/workflows/checks.yml) for the full check list.
+The GitHub Actions checks also exercise the isolated speech-controller and recovery tools, Compose configuration, and a hosted browser parser rehearsal. See [the workflow](.github/workflows/checks.yml) for the full check list.
 
-## Google guest sign-in pilot
+## User guide
 
-Guest sign-in is disabled by default. Guests can book without an account. The live Google sign-in pilot still needs a hotel-approved HTTPS hostname and a real browser verification run. See the [pilot setup and verification guide](docs/google-guest-signin-readiness.md).
+### Guests
 
-Create a web application client in [Google Auth Platform Clients](https://console.cloud.google.com/auth/clients). Add the approved HTTPS origin, such as `https://reception.example.com`, under **Authorized JavaScript origins**. Include a non-default port if the deployment uses one. In Hotel-ai, set `HOTEL_GOOGLE_GUEST_HOST` to the bare hostname, such as `reception.example.com`. Set `HOTEL_GOOGLE_CLIENT_ID` to the public web client ID. This flow requires no OAuth client secret. Follow the guide to configure the pilot proxy and verify TLS and anonymous booking before setting `HOTEL_GOOGLE_GUEST_SIGNIN_ENABLED=1`.
+1. Open the reception and choose **English** or **Polski**.
+2. Use **Room availability** to check open rooms for your dates, or go straight to **Reception**.
+3. Chat or speak your dates and guest count. The reception replies with the available rooms and the total price.
+4. Confirm the stay and choose whether to receive the confirmation by email or SMS.
+5. Returning guests can sign in and open **My stays** to see recent bookings linked to their account. Guests who booked without an account can still find a stay through **My booking** with its confirmation number.
 
-Signed-in guests can open **My stays** to see recent bookings linked to their account. New chat and browser voice bookings are linked when the signed-in guest explicitly confirms. Earlier bookings remain available through **My booking** with their confirmation number.
+### Staff
+
+- Open [Django admin](http://127.0.0.1:8080/admin/) to manage the room inventory and nightly prices and inspect confirmed bookings.
+- **Room inventory** pauses new reservations for a room; **Reservations** filters arrivals and departures by the hotel's local date.
+- **Date parser settings → Preview dates** tries a fictional Polish or English reply using saved settings.
+- Staff with scenario access can preview fictional bookings in the simulator using typed or transcribed replies. Staff with publication access can review and publish a draft or roll back to a previously published version. See the [scenario version guide](docs/scenario-version-records.md).
 
 ## Development environment
 
-Use Git, authenticated GitHub CLI, Docker with Compose, and Node.js 20 or newer for browser automation. Python 3.13 is useful for host-side checks. Clone the private repository with `gh repo clone michalfrackowiak/hotel-ai`.
+Use Git, an authenticated GitHub CLI, Docker with Compose, and Node.js 20 or newer for browser automation. Python 3.13 is useful for host-side checks. Clone the private repository with `gh repo clone michalfrackowiak/hotel-ai`.
 
 - [`AGENTS.md`](AGENTS.md) describes the branch, review, and merge workflow.
 - The [milestone roadmap](docs/roadmap.md) tracks acceptance and completion, the [next-versions roadmap](docs/next-versions-roadmap.md) describes planned releases, and the [handoff](docs/handoff.md) records the latest verified state and next action.
 - [`.agents/skills/`](.agents/skills/) contains the installed project skills. Start a new Codex session if they do not appear in the skill selector.
-- [`.codex/config.toml`](.codex/config.toml) configures Playwright MCP for isolated browser checks and OpenAI Docs MCP for provider and Codex references. In a trusted Codex project, use `codex mcp list` to inspect the configured servers. Node downloads the pinned Playwright MCP package when needed. Its first browser launch may also need a browser download.
+- [`.codex/config.toml`](.codex/config.toml) configures Playwright MCP for isolated browser checks and OpenAI Docs MCP for provider and Codex references.
 - [`docs/tooling-research.md`](docs/tooling-research.md) records the evaluated tooling and the rationale for using a repository handoff as shared memory.
 
 `main` holds merged milestones. Use `develop/<milestone>` branches and pull requests for development.
@@ -69,10 +162,18 @@ Use Git, authenticated GitHub CLI, Docker with Compose, and Node.js 20 or newer 
 - `code-review-and-quality`, `context-engineering`, and `incremental-implementation` come from [Agent Skills](https://github.com/addyosmani/agent-skills/tree/301b02b12bff98e4688e6984af6556802322bbde/skills). The MIT license and the referenced checklists are included. The handoff and completion guidance follows this project's authorized review and merge workflow.
 - `gh-fix-ci` comes from [OpenAI's curated skills](https://github.com/openai/skills/tree/49f948faa9258a0c61caceaf225e179651397431/skills/.curated/gh-fix-ci) and includes its upstream license. Its workflow uses the project's existing authorization to fix and recheck failing milestone checks.
 
-## Technology Stack
+## Documentation index
 
-- **Language:** Python
-- **Framework:** Django 5.2 (bookings, guest_accounts, reception, telephony, speech_controller apps), Gunicorn, Whitenoise, PyJWT
-- **Integrations:** Twilio (telephony), Google API (calendar)
-- **Speech stack:** ASR runtime (`asr_runtime/`), Piper TTS runtime (`piper_runtime/`), speech router — deployed as separate Docker Compose stacks (compose.*.yaml per service)
-- **Model providers:** pluggable `model_providers/` module
+| Document | Contents |
+| --- | --- |
+| [Milestone roadmap](docs/roadmap.md) | Milestone acceptance and completion status. |
+| [Booking API](docs/booking-api.md) | Availability and confirmation API reference. |
+| [Model providers](docs/model-providers.md) | Hosted and local model configuration. |
+| [Room calendars](docs/room-calendars.md) | Google Calendar publishing for rooms. |
+| [Phone booking](docs/phone-booking.md) | Inbound Twilio phone reservations. |
+| [Booking confirmations](docs/booking-confirmations.md) | Email and SMS confirmation delivery. |
+| [Google guest sign-in](docs/google-guest-signin-readiness.md) | Pilot setup and verification. |
+| [Browser voice](docs/browser-voice.md) | Microphone access and spoken confirmation. |
+| [Scenario versions](docs/scenario-version-records.md) | Booking scenario authoring, publication, and rollback. |
+| [Parser training](docs/parser-training.md) | Staff parser correction review. |
+| [Server deployment](docs/server-deployment.md) | Django, Piper, and public HTTPS deployment on a Linux server. |
