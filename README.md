@@ -162,6 +162,55 @@ Use Git, an authenticated GitHub CLI, Docker with Compose, and Node.js 20 or new
 - `code-review-and-quality`, `context-engineering`, and `incremental-implementation` come from [Agent Skills](https://github.com/addyosmani/agent-skills/tree/301b02b12bff98e4688e6984af6556802322bbde/skills). The MIT license and the referenced checklists are included. The handoff and completion guidance follows this project's authorized review and merge workflow.
 - `gh-fix-ci` comes from [OpenAI's curated skills](https://github.com/openai/skills/tree/49f948faa9258a0c61caceaf225e179651397431/skills/.curated/gh-fix-ci) and includes its upstream license. Its workflow uses the project's existing authorization to fix and recheck failing milestone checks.
 
+## Project map
+
+The map below is generated with [Graphify](https://github.com/Graphify-Labs/graphify), which parses the codebase locally with tree-sitter and clusters it into subsystems. Regenerate it at any time with `graphify update .`; the interactive graph and full report are written to `graphify-out/` (gitignored) — open `graphify-out/graph.html` in a browser to explore.
+
+```text
+hotel-ai/
+├── config/                  # Django project settings, URLs, and WSGI entry point
+├── manage.py                # Django management entry point
+├── requirements.txt         # Pinned Python dependencies
+├── Dockerfile               # Web service image
+├── compose.yaml             # Base Compose stack (web + SQLite volume)
+├── compose.*.yaml           # Optional service overlays: ASR, Piper, telephony,
+│                            #   confirmations, calendar, speech routing, server images
+│
+├── bookings/                # Room inventory, prices, reservations, availability,
+│   │                        #   calendar sync, and confirmation delivery
+│   ├── models.py            #   Rooms, prices, bookings, confirmations
+│   ├── views.py / urls.py   #   Booking API endpoints
+│   ├── calendar_sync.py     #   Google Calendar publishing
+│   ├── confirmations.py     #   Email and SMS delivery
+│   └── management/          #   seed_demo and worker management commands
+│
+├── reception/               # Guest-facing conversation flows and staff tooling
+│   ├── views.py             #   Chat and voice reception endpoints
+│   ├── scenario*.py         #   Versioned booking scenarios, publication, simulator
+│   ├── parser*.py           #   Bilingual date parser and correction training
+│   ├── voice.js             #   Browser voice capture and playback
+│   └── reservations.py      #   Reservation selection and quoting
+│
+├── guest_accounts/          # Google guest sign-in and linked stays
+│   └── google_identity.py   #   JWT identity verification
+│
+├── model_providers/         # Pluggable conversation model integrations
+│   ├── calls.py             #   Hosted OpenAI-compatible and Ollama calls
+│   └── controller_client.py #   Speech controller client
+│
+├── telephony/               # Inbound phone booking via Twilio
+│
+├── asr_runtime/             # Vosk speech recognition service (separate container)
+├── piper_runtime/           # Piper TTS service (separate container)
+├── speech_controller/       # Speech routing and operations controller:
+│                            #   lifecycle, traffic gates, switching, recovery,
+│                            #   and durable journals
+├── deploy/                  # Nginx and systemd deployment configuration
+└── scripts/                 # Provisioning, rehearsal, smoke-test, and benchmark tools
+```
+
+Graph analysis of the current tree found about 4,000 symbols connected by roughly 10,700 edges. The most connected abstractions — the core of the system — are the guest session handover flow, the routed speech traffic gate, the bilingual stay-input parser (`parse_stay_input`), the `Booking` model, the speech lifecycle backend, and `confirm_booking`.
+
 ## Documentation index
 
 | Document | Contents |
